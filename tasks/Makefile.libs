@@ -1,0 +1,26 @@
+# VERSIONS restricts generation to some versions: make libs/k8s VERSIONS="1.35"
+VERSIONS ?=
+LIBS_DIR ?= libs
+LIBS_PARALLEL ?= 4
+
+## List the libraries in $(LIBS_DIR)
+libs/list:
+	@ls $(LIBS_DIR)
+
+## Generate every library (slow; needs network access, set GITHUB_TOKEN)
+libs/all: build
+	@scripts/generate-all-libs.sh $(BINARY) $(LIBS_DIR) $(LIBS_PARALLEL)
+
+## Generate the library libs/<name> from its config.json
+libs/%: build FORCE
+	$(BINARY) generate --config $(LIBS_DIR)/$*/config.json $(VERSIONS)
+
+## Generate docsonnet docs for libs/<name> (needs docsonnet and yq)
+docs/%: FORCE
+	@scripts/docs.sh $(LIBS_DIR)/$* $(LIBS_DIR)/$*
+
+# Pattern rules cannot be .PHONY; FORCE makes them always run even though
+# the library directory exists.
+FORCE:
+
+.PHONY: libs/list libs/all FORCE

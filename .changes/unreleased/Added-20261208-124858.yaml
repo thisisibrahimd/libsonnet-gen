@@ -1,0 +1,3 @@
+kind: Added
+body: 'New `helm` command and `helm` library type: generate values helpers for a Helm chart from its values.schema.json, from values.yaml (inferred), or both (`schemaMode`). Charts come from classic repositories, OCI registries, archives or directories, and private ones work with your existing `helm repo add` / `helm registry login` logins.'
+time: 2026-12-08T12:48:58.789651-05:00

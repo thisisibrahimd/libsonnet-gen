@@ -29,11 +29,11 @@ func (c ConditionType) String() string {
 // IfThenElse creates a Jsonnet ternary expression.
 //
 // The If, Then, and Else branches can be any [Type], including nested conditions.
-func IfThenElse(name string, If, Then, Else Type) ConditionType {
+func IfThenElse(name string, cond, then, otherwise Type) ConditionType {
 	return ConditionType{
 		name: name,
-		If:   If,
-		Then: Then,
-		Else: Else,
+		If:   cond,
+		Then: then,
+		Else: otherwise,
 	}
 }

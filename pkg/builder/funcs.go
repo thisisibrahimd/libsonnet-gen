@@ -1,7 +1,6 @@
 package builder
 
 import (
-	"fmt"
 	"strings"
 )
 
@@ -113,20 +112,20 @@ func argsString(m []Type, breakLine bool) string {
 		sep = SeparatorLong + "  "
 	}
 
-	s := ""
+	var b strings.Builder
 	if breakLine {
-		s = sep
+		b.WriteString(sep)
 	}
-
 	for _, v := range m {
-		if _, ok := v.(RequiredArgType); ok {
-			s += fmt.Sprintf("%s"+sep, v.Name())
-		} else if _, ok := v.(CallArg); ok {
-			s += fmt.Sprintf("%s"+sep, v.Name())
-		} else {
-			s += fmt.Sprintf("%s=%s"+sep, v.Name(), v.String())
+		switch v.(type) {
+		case RequiredArgType, CallArg:
+			b.WriteString(v.Name())
+		default:
+			b.WriteString(v.Name() + "=" + v.String())
 		}
+		b.WriteString(sep)
 	}
+	s := b.String()
 
 	if breakLine {
 		s = strings.TrimPrefix(s, ",")

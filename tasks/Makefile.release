@@ -1,0 +1,44 @@
+# changelog/ and release/ targets: release notes with changie, releases with
+# GoReleaser. Tools come from mise.toml (`mise install`).
+
+CHANGIE ?= changie
+GORELEASER ?= goreleaser
+# Next version: auto (from the kinds of the change notes), patch, minor, or an
+# explicit vX.Y.Z.
+VERSION ?= auto
+# Prerelease suffix, e.g. PRERELEASE=alpha.1 for v0.5.0-alpha.1.
+PRERELEASE ?=
+# Branch a pull request is compared with in changelog/check.
+BASE ?= origin/main
+
+CHANGIE_BATCH = $(CHANGIE) batch $(VERSION) $(if $(PRERELEASE),--prerelease $(PRERELEASE))
+
+## Add a change note for the next release (interactive)
+changelog/new:
+	$(CHANGIE) new
+
+## Show the release notes the next release would get
+changelog/preview:
+	$(CHANGIE_BATCH) --dry-run
+
+## Fail if this branch adds no change note compared with $(BASE)
+changelog/check:
+	@scripts/check-changelog.sh $(BASE)
+
+## Write .changes/<version>.md from the change notes (VERSION=auto PRERELEASE=)
+release/notes:
+	$(CHANGIE_BATCH) --allow-no-changes=false
+	@version=$$($(CHANGIE) latest); \
+	printf "\nRelease notes written to .changes/%s.md. Review them, then:\n\n" "$$version"; \
+	printf "  git add .changes && git commit -m 'release: %s'\n" "$$version"; \
+	printf "  git tag %s && git push origin HEAD %s\n\n" "$$version" "$$version"
+
+## Validate goreleaser.yml
+release/check:
+	$(GORELEASER) check
+
+## Build a local snapshot release into dist/ (nothing is published)
+release/snapshot:
+	$(GORELEASER) release --snapshot --clean
+
+.PHONY: changelog/new changelog/preview changelog/check release/notes release/check release/snapshot

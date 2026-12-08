@@ -14,7 +14,7 @@ const SeparatorConcise = ", "
 // ObjectType represents a Jsonnet object (dictionary).
 //
 // Children are keyed by [Type.Name]; duplicate keys cause a panic.
-// Keys containing -, ., /, starting with #, or reserved keywords are auto-quoted.
+// Keys that are not valid Jsonnet identifiers are auto-quoted.
 type ObjectType struct {
 	named
 	order    []string
@@ -31,7 +31,7 @@ func Object(name string, children ...Type) ObjectType {
 	i := 0
 	for _, child := range children {
 		if v, ok := c[child.Name()]; ok {
-			panic(fmt.Sprintf("key clash: trying to add `%v` as `%s`, but `%v` already uses this key", child, child.Name(), v))
+			panic(fmt.Sprintf("key clash: trying to add `%v` as %#q, but `%v` already uses this key", child, child.Name(), v))
 		}
 
 		key := escapeKey(child.Name())
@@ -49,23 +49,14 @@ func Object(name string, children ...Type) ObjectType {
 
 // escapeKey returns a Jsonnet-safe identifier for s.
 //
-// Reserved keywords, strings starting with #, and strings containing -, ., or /
-// are wrapped in single quotes. All other strings are returned unchanged.
+// Valid identifiers are returned unchanged. Everything else (reserved
+// keywords, keys containing characters other than [_a-zA-Z0-9] or starting
+// with a digit) is rendered as a quoted string literal.
 func escapeKey(s string) string {
-	switch s {
-	case "assert", "else", "error", "false", "for", "function", "if",
-		"import", "importstr", "in", "local", "null", "tailstrict",
-		"then", "self", "super", "true":
-		return fmt.Sprintf(`'%s'`, s)
-	default:
-		if strings.HasPrefix(s, "#") {
-			return fmt.Sprintf(`'%s'`, s)
-		}
-		if strings.ContainsAny(s, "-./") {
-			return fmt.Sprintf(`'%s'`, s)
-		}
+	if IsIdentifier(s) {
 		return s
 	}
+	return QuoteString(s)
 }
 
 // ConciseObject creates a Jsonnet object rendered on a single line.
@@ -100,7 +91,7 @@ func (o ObjectType) ConciseString() string {
 
 // printChildren renders object children with the given separator.
 func printChildren(children map[string]Type, order []string, s string) string {
-	j := ""
+	var b strings.Builder
 	for _, name := range order {
 		c := children[name]
 		colon := ":"
@@ -109,7 +100,7 @@ func printChildren(children map[string]Type, order []string, s string) string {
 		if cmt, ok := c.(CommentType); ok {
 			c = cmt.value
 			if s == SeparatorLong {
-				j += cmt.Comment() + "\n"
+				b.WriteString(cmt.Comment() + "\n")
 			}
 		}
 
@@ -132,9 +123,7 @@ func printChildren(children map[string]Type, order []string, s string) string {
 			colon = "+:"
 		}
 
-		j += fmt.Sprintf("%s%s %s"+s, name, colon, value)
-
+		fmt.Fprintf(&b, "%s%s %s%s", name, colon, value, s)
 	}
-	j = strings.TrimSuffix(j, s)
-	return j
+	return strings.TrimSuffix(b.String(), s)
 }

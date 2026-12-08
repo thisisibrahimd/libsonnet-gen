@@ -1,10 +1,5 @@
 package builder
 
-import (
-	"fmt"
-	"strings"
-)
-
 // RefType represents a reference to another value in Jsonnet.
 //
 // String returns the target identifier verbatim — no quoting, no transformation.
@@ -29,8 +24,5 @@ func (r RefType) String() string {
 // SuperRef creates a reference to super[fieldName], using bracket notation
 // when fieldName is a reserved keyword or contains special characters.
 func SuperRef(fieldName string) RefType {
-	if IsReservedKeyword(fieldName) || strings.ContainsAny(fieldName, "-./") || strings.HasPrefix(fieldName, "#") {
-		return Ref("", fmt.Sprintf("super['%s']", fieldName))
-	}
-	return Ref("", "super."+fieldName)
+	return Ref("", FieldAccess("super", fieldName))
 }

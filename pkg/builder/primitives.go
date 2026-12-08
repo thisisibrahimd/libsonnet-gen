@@ -81,7 +81,7 @@ func Bool(name string, value bool) BoolType {
 
 // String renders "true" or "false".
 func (s BoolType) String() string {
-	return fmt.Sprintf(`%v`, s.value)
+	return strconv.FormatBool(s.value)
 }
 
 // NullType represents a Jsonnet null literal.

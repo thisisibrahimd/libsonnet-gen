@@ -7,23 +7,26 @@
 go test ./...
 
 # Specific package
-go test ./pkg/swagger/...
+go test ./pkg/schema/swagger/...
+
+# With the race detector (what CI runs, together with lint)
+make all
 
 # With coverage
-go test ./... -cover -coverprofile=coverage.out
+make test/coverage
 go tool cover -html=coverage.out
 
 # Verbose output
 go test ./... -v
 
 # Run single test
-go test ./pkg/swagger/... -run TestSwaggerLoader_ResolvesRefs
+go test ./pkg/schema/swagger/... -run TestOpenAPILoader_ResolvesRefs
 
 # Run single subtest
-go test ./pkg/swagger/... -run TestSwaggerLoader_ResolvesRefs/direct_ref
+go test ./pkg/schema/swagger/... -run TestOpenAPILoader_ResolvesRefs/direct_ref
 
 # Skip integration tests (faster)
-go test -short ./...
+make test/short
 ```
 
 ## Golden Tests
@@ -37,7 +40,7 @@ pkg/builder/testdata/
 └── TestName/
     └── subtest-name.golden.libsonnet
 
-pkg/swagger/testdata/
+pkg/compiler/kubernetes/testdata/
 ├── golden-k8s-1.35/
 │   ├── gen.libsonnet
 │   ├── main.libsonnet
@@ -48,21 +51,25 @@ pkg/swagger/testdata/
 │       └── apps/
 │           └── v1/
 │               └── deployment.libsonnet
-└── TestCompileLibsonnet/
-    └── simple-schema.golden.libsonnet
+
+pkg/compiler/jsonschema/testdata/
+├── simple-schema.json
+└── simple-schema.golden.libsonnet
 ```
+
+The JSON Schema goldens are additionally *evaluated* with go-jsonnet
+(`eval_test.go`), so helpers are checked to produce the expected objects, not
+only to parse.
 
 ### Updating Golden Fixtures
 
 ```bash
-# Regenerate all golden files
-make update-golden-test-data
+# Regenerate all golden files (JSON Schema compiler + Kubernetes integration)
+make test/golden
 
 # Regenerate for a specific package
-go test ./pkg/swagger/... -update
-
-# Regenerate for a specific test
-go test ./pkg/swagger/... -run TestCompileLibsonnet -update
+go test ./pkg/compiler/jsonschema/ -update
+go test ./pkg/compiler/kubernetes/ -update
 ```
 
 ### Writing Golden Tests
@@ -102,7 +109,7 @@ The `assertRender` helper:
 
 ### Adding new versions
 
-Append to `k8sTestCases` in `pkg/integration/integration_test.go`:
+Append to `k8sTestCases` in `pkg/compiler/kubernetes/integration_test.go`:
 
 ```go
 var k8sTestCases = []k8sTestCase{
@@ -122,17 +129,17 @@ var k8sTestCases = []k8sTestCase{
 Then regenerate golden files:
 
 ```bash
-go test ./pkg/integration/... -update
+go test ./pkg/compiler/kubernetes/ -update
 ```
 
 ### Running
 
 ```bash
 # Run integration test
-go test ./pkg/integration/... -v
+go test ./pkg/compiler/kubernetes/ -v
 
 # Skip (uses -short)
-go test -short ./pkg/integration/...
+go test -short ./pkg/compiler/kubernetes/
 ```
 
 ## Test Debugging
@@ -143,25 +150,38 @@ When Jsonnet formatting fails, `formatDebug()` dumps the raw (unformatted) conte
 
 ```
 _gen/resource/v1beta1/resourceClaim.libsonnet: 6:1050-1058 Expected token IDENTIFIER but got "function"
-raw content dumped to: pkg/swagger/testdata/debug/resourceClaim.libsonnet
+raw content dumped to: /tmp/.../resourceClaim.libsonnet
 ```
 
 Used in:
-- `pkg/integration/integration_test.go` — integration test failures
+- `pkg/compiler/kubernetes/integration_test.go` — integration test failures
 - `pkg/builder/utils_test.go` — builder test failures
-- `pkg/compiler/jsonschemacompiler/jsonschemacompiler_test.go` — compiler test failures
+- `pkg/compiler/jsonschema/golden_test.go` — compiler test failures
 
-Debug files are written to `pkg/swagger/testdata/debug/` and should be cleaned up after investigation.
+Debug files are written to the test's temporary directory.
 
 ## Test Structure
 
 | Package | Files | Tests | Purpose |
 |---------|-------|-------|---------|
-| `pkg/builder/` | `*_test.go`, `fuzz_test.go`, `benchmark_test.go` | Unit + fuzz + benchmarks | Jsonnet AST builder |
-| `pkg/render/` | `superref_test.go`, `sort_test.go` | 24 unit tests | Render modifiers |
-| `pkg/swagger/` | 4 test files + fixtures | 34 unit tests | Swagger/CRD parsing |
-| `pkg/integration/` | `integration_test.go` | 1 integration | Full pipeline + golden |
-| `pkg/compiler/` | `*_test.go` | Unit + golden | JSON Schema compiler |
+| `pkg/builder/` | `*_test.go`, `fuzz_test.go`, `benchmark_test.go` | Unit + fuzz + benchmarks | Jsonnet AST builder, identifiers, field sorting |
+| `pkg/compiler/kubernetes/` | `integration_test.go`, `map_helper_test.go` | Integration + golden | Full Kubernetes pipeline, map helpers evaluated |
+| `pkg/compiler/kubernetes/model/`, `render/` | `*_test.go` | Unit | Field naming, clashes, recursion; render modifiers |
+| `pkg/compiler/jsonschema/` | `golden_test.go`, `eval_test.go` | Golden + eval | JSON Schema compiler |
+| `pkg/schema/` | `schema_test.go` | Unit | Loading (YAML, lenient regexes), sanitizing |
+| `pkg/schema/openapi/` | `openapi_test.go` + Swagger 2.0 / OAS 3.0 / 3.1 fixtures | Unit + eval | OpenAPI → JSON Schema |
+| `pkg/schema/helmvalues/` | `helmvalues_test.go` | Unit + eval | Values inference, comments, schema modes, fallbacks, subcharts |
+| `pkg/schema/swagger/`, `pkg/schema/crd/` | `*_test.go` + fixtures | Unit | Kubernetes OpenAPI / CRD loading |
+| `pkg/source/fetch/` | `fetch_test.go` | Unit, fake servers | Retries, limits, token scoping, redaction |
+| `pkg/source/helm/` | `helm_test.go` | Fake servers | Classic repos (basic auth, TLS, repositories.yaml, oci:// entries), OCI registry (tokens, Helm registry login, credential helpers, digests) |
+| `pkg/source/helm/chart/`, `credentials/`, `registry/` | `*_test.go` | Unit | Archives and subcharts, version selection, Helm config home, config auth, OCI refs |
+| `pkg/config/` | `config_test.go` | Unit | Validation; every `libs/*/config.json` must load |
+| `pkg/discovery/` | `discovery_test.go` | Unit, fake GitHub | Version discovery |
+| `pkg/library/` | `library_test.go` | Unit | Patches, extensions, main.libsonnet |
+| `pkg/writer/` | `writer_test.go` | Unit | All-or-nothing writes, stale file cleanup, atomic files |
+| `cmd/libsonnet-gen/` | `root_test.go` + `testdata/` | CLI end-to-end | Subcommands |
+
+No test needs network access; servers are faked with `httptest`.
 
 ## Fuzz Tests
 
@@ -217,5 +237,5 @@ go tool pprof cpu.prof
 |--------|----------|---------|
 | `assertRender(t, o)` | `pkg/builder/utils_test.go` | Renders Type, validates Jsonnet, compares to golden |
 | `assertRenderBytes(t, output)` | `pkg/builder/utils_test.go` | Validates and compares raw string output to golden |
-| `formatDebug(t, path, content)` | `pkg/builder/utils_test.go`, `pkg/integration/integration_test.go` | Formats content, dumps raw on failure |
+| `formatDebug(t, path, content)` | `pkg/builder/utils_test.go`, `pkg/compiler/kubernetes/integration_test.go` | Formats content, dumps raw on failure |
 | `assertPanics(t, name, fn, wantMsg)` | `pkg/builder/utils_test.go` | Verifies fn panics with optional message check |

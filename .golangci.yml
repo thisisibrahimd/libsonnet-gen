@@ -1,0 +1,90 @@
+version: "2"
+
+run:
+  timeout: 5m
+
+linters:
+  default: standard # errcheck, govet, ineffassign, staticcheck, unused
+  enable:
+    - bodyclose
+    - contextcheck
+    - dupl
+    - errorlint
+    - funlen
+    - gocognit
+    - gocritic
+    - misspell
+    - nestif
+    - noctx
+    - nolintlint
+    - perfsprint
+    - revive
+    - unparam
+    - usestdlibvars
+  settings:
+    funlen:
+      lines: 100
+      statements: 50
+    gocognit:
+      min-complexity: 30
+    nestif:
+      min-complexity: 5
+    dupl:
+      threshold: 150
+    gocritic:
+      enabled-tags: [diagnostic, style, performance]
+      settings:
+        rangeValCopy:
+          sizeThreshold: 1024 # copying config/schema structs is cheap and clearer than indexing
+      disabled-checks:
+        - hugeParam # schema/config structs are passed by value on purpose
+        - unnamedResult
+        - whyNoLint # nolintlint requires explanations already
+    misspell:
+      locale: US
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+    revive:
+      rules:
+        - name: exported
+        - name: package-comments
+        - name: var-naming
+        - name: indent-error-flow
+        - name: error-strings
+        - name: error-return
+        - name: errorf
+        - name: receiver-naming
+        - name: unexported-return
+        - name: blank-imports
+        - name: context-as-argument
+        - name: context-keys-type
+        - name: early-return
+        - name: superfluous-else
+        - name: unused-parameter
+        - name: unreachable-code
+        - name: redefines-builtin-id
+  exclusions:
+    generated: strict
+    presets:
+      - std-error-handling
+    rules:
+      # table-driven tests are long and repetitive by design
+      - path: _test\.go
+        linters: [funlen, dupl, gocognit, nestif, noctx, bodyclose, errcheck]
+      - path: _test\.go
+        linters: [revive]
+        text: "unused-parameter"
+
+formatters:
+  enable:
+    - gofumpt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/thisisibrahimd/libsonnet-gen
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

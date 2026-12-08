@@ -23,12 +23,11 @@ func List(name string, items ...Type) ListType {
 
 // String renders the array, e.g. [1, 2, 3] or [] when empty.
 func (t ListType) String() string {
-	s := ""
-	for _, l := range t.items {
-		s += fmt.Sprintf(", %s", l.String())
+	items := make([]string, len(t.items))
+	for i, l := range t.items {
+		items[i] = l.String()
 	}
-	s = strings.TrimPrefix(s, ", ")
-	return fmt.Sprintf("[%s]", s)
+	return "[" + strings.Join(items, ", ") + "]"
 }
 
 // ArrayComprehensionType generates a Jsonnet array comprehension that transforms

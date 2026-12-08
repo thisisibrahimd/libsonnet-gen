@@ -1,0 +1,15 @@
+openapi: 3.1.0
+info: {title: t, version: "1"}
+components:
+  schemas:
+    Node:
+      type: object
+      properties:
+        value: {type: [string, "null"]}
+        children:
+          type: array
+          prefixItems: [{$ref: '#/components/schemas/Node'}]
+        meta:
+          type: object
+          additionalProperties: {type: string}
+        exclusive: {type: number, exclusiveMinimum: 0}
