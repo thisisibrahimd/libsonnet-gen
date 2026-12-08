@@ -20,6 +20,7 @@ builds:
       - CGO_ENABLED=0
     ldflags:
       - -s -w -extldflags "-static"
+      - -X github.com/thisisibrahimd/libsonnet-gen/pkg/version.Version={{.Version}}
     goos:
       - linux
       - darwin
@@ -66,9 +67,7 @@ dockers_v2:
 checksum:
   name_template: "{{ .ProjectName }}_checksums.txt"
 
+# Release notes come from changie (.changes/<tag>.md), passed by the release
+# workflow with --release-notes. See `make release/notes`.
 changelog:
-  sort: asc
-  filters:
-    exclude:
-      - "^docs:"
-      - "^test:"
+  disable: true

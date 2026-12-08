@@ -1,10 +1,17 @@
 # libsonnet-gen
 
-Code generator for Jsonnet Kubernetes libraries.
+Code generator for Jsonnet libraries.
 
-This repository contains the generator code and relevant bits to generate the jsonnet
-libraries. It can generate libraries directly from OpenAPI spec v2 (Swagger), from
-CustomResourceDefinitions, or from JSON Schema.
+`libsonnet-gen` turns schemas into Jsonnet helper libraries (`withXyz()`,
+`withXyzMixin()`, `mapXyz()`, ...):
+
+| Input | Formats | Command / config `type` | Output |
+|---|---|---|---|
+| Kubernetes API (core + aggregated) | OpenAPI v2 (Swagger) and v3 (`/openapi/v3`), JSON or YAML | `generate`, `"type": "kubernetes"` | multi-file: `<group>/<version>/<kind>` with `new()` constructors and docsonnet |
+| CustomResourceDefinitions | `apiextensions.k8s.io/v1` and `v1beta1`, multi-document YAML, `kind: List` | `generate`, `"type": "kubernetes"` | multi-file, as above |
+| JSON Schema | draft 4, 6, 7, 2019-09, 2020-12, JSON or YAML, local and remote `$ref` | `jsonschema`, `"type": "jsonschema"` | single file |
+| OpenAPI (any API) | Swagger 2.0, OpenAPI 3.0 and 3.1, JSON or YAML | `openapi`, `"type": "openapi"` | single file, one entry per schema |
+| Helm chart values | `values.schema.json` and/or `values.yaml`; charts from repositories, OCI registries, archives and directories | `helm`, `"type": "helm"` | single file |
 
 ## Installation
 
@@ -29,389 +36,361 @@ sudo mv libsonnet-gen /usr/local/bin/
 go install github.com/thisisibrahimd/libsonnet-gen@latest
 ```
 
-## Usage
-
-### Create a self-managed lib
-
-Create a directory, ideally named after the project:
+## Quick start
 
 ```bash
-mkdir libs/cloudnative-pg
+# a JSON Schema (file or URL) -> one library file
+libsonnet-gen jsonschema --schema https://json.schemastore.org/golangci-lint.json -o golangci.libsonnet
+
+# the schemas of any OpenAPI document
+libsonnet-gen openapi --spec petstore.yaml --include '^(Pet|Order)$' -o petstore.libsonnet
+
+# Helm chart values
+libsonnet-gen helm --chart cert-manager --repo https://charts.jetstack.io --chart-version v1.19.1 -o cert-manager-values.libsonnet
+libsonnet-gen helm --chart oci://ghcr.io/stefanprodan/charts/podinfo -o podinfo-values.libsonnet
+
+# a whole versioned library from config.json (Kubernetes/CRDs or any other type)
+libsonnet-gen generate --config libs/cert-manager/config.json
+libsonnet-gen generate --config libs/cert-manager/config.json 1.19.1   # only some versions
 ```
 
-#### Approach 1: Auto-Discovery (Recommended)
+Global flags: `--debug` (or `LIBSONNET_GEN_DEBUG=true`), `--log-format text|json`,
+`--version`. Logs go to stderr, so `-o -` / stdout output can be piped safely.
+The process stops cleanly on Ctrl-C / SIGTERM.
 
-Create a `config.json` with `specGenerator` to auto-discover CRDs from GitHub:
-
-```json
-{
-  "libName": "cloudnative-pg",
-  "description": "Generated Jsonnet library for CloudNativePG",
-  "specGenerator": {
-    "type": "github",
-    "repo": "https://github.com/cloudnative-pg/cloudnative-pg",
-    "crdPath": "config/crd/bases",
-    "prefix": "^io\\.cnpg\\.postgresql\\..*",
-    "dedupeCrds": true
-  },
-  "specs": []
-}
-```
-
-Then run:
-
-```bash
-libsonnet-gen --target kubernetes --config libs/cloudnative-pg/config.json
-```
-
-Note: Output defaults to the config file's directory. Set `outputDir` in config to change this (relative to config file).
-
-The generator will:
-1. Fetch tags from the GitHub repo
-2. Parse the Git tree to find CRD files in `crdPath`
-3. Skip consecutive versions whose CRD files are identical to the previous kept version
-4. Generate specs for each remaining version automatically
-
-By default, auto-discovery skips duplicate CRD versions (`dedupeCrds: true`). Set `dedupeCrds: false` in `specGenerator` to generate a library for every version.
-
-Alternatively, pin the exact versions to generate by adding a `versions` list to `specGenerator`. `versions` and `versionLimit` are mutually exclusive; when `versions` is provided, tag discovery is skipped and `dedupeCrds` is ignored. A target is generated for every version in the list.
-
-The `versionPrefix` field (default `"v"`) is prepended to each version in `versions` when resolving the GitHub ref/tag. Use `"versionPrefix": ""` if your versions already include the prefix (e.g. `v1.27.0`).
-
-```json
-{
-  "libName": "cloudnative-pg",
-  "description": "Generated Jsonnet library for CloudNativePG",
-  "specGenerator": {
-    "type": "github",
-    "repo": "https://github.com/cloudnative-pg/cloudnative-pg",
-    "crdPath": "config/crd/bases",
-    "prefix": "^io\\.cnpg\\.postgresql\\..*",
-    "versions": ["1.27.0", "1.30.0"]
-  },
-  "specs": []
-}
-```
-
-**GitHub Token**: Set `GITHUB_TOKEN` environment variable to authenticate with GitHub. Without a token, you are limited to 60 requests/hour (unauthenticated rate limit). With a token, you get 5,000 requests/hour.
-
-If you have the [GitHub CLI](https://cli.github.com/) installed, you can use it to get a token:
-
-```bash
-GITHUB_TOKEN=$(gh auth token) libsonnet-gen --target kubernetes --config libs/cloudnative-pg/config.json
-```
-
-Or export it for the session:
-
-```bash
-export GITHUB_TOKEN=$(gh auth token)
-libsonnet-gen --target kubernetes --config libs/cloudnative-pg/config.json
-```
-
-#### Approach 2: Manual Specs
-
-If you prefer to manually define versions and CRD URLs, omit `specGenerator` and populate `specs` directly:
-
-```json
-{
-  "libName": "cloudnative-pg",
-  "description": "Generated Jsonnet library for CloudNativePG",
-  "specs": [
-    {
-      "output": "1.27.0",
-      "prefix": "^io\\.cnpg\\.postgresql\\..*",
-      "crds": [
-        "https://raw.githubusercontent.com/cloudnative-pg/cloudnative-pg/v1.27.0/config/crd/bases/postgresql.cnpg.io_backups.yaml",
-        "https://raw.githubusercontent.com/cloudnative-pg/cloudnative-pg/v1.27.0/config/crd/bases/postgresql.cnpg.io_clusters.yaml"
-      ]
-    },
-    {
-      "output": "1.30.0",
-      "prefix": "^io\\.cnpg\\.postgresql\\..*",
-      "crds": [
-        "https://raw.githubusercontent.com/cloudnative-pg/cloudnative-pg/v1.30.0/config/crd/bases/postgresql.cnpg.io_backups.yaml",
-        "https://raw.githubusercontent.com/cloudnative-pg/cloudnative-pg/v1.30.0/config/crd/bases/postgresql.cnpg.io_clusters.yaml"
-      ]
-    }
-  ]
-}
-```
-
-Note: When using manual specs, set a per-spec `prefix` (regex) to filter which API groups are included; without a prefix, all groups found in the specs are included. Each spec must set either `crds` (a list of CRDs) or `openapi` (a single OpenAPI v2/Swagger spec) — they are mutually exclusive, and both accept URLs or local file paths.
-
-| Feature | Auto-Discovery | Manual |
-|---------|---------------|--------|
-| `specGenerator` | Required | Omitted |
-| `specs` | Empty `[]` | Populated with versions/CRDs |
-| `prefix` | At `specGenerator` level | Not needed |
-| `versionLimit` | Default `10` (mutually exclusive with `versions`) | Not applicable |
-| `versions` | Optional exact list of clean versions (without prefix) | Not applicable |
-| `versionPrefix` | Default `"v"` (prepended to `versions` for the Git ref) | Not applicable |
-| `includeVersions` | Default `^v?\d+\.\d+\.\d+$` (regex filter on discovered tag names) | Not applicable |
-| `dedupeCrds` | Default `true` (skips duplicate CRD versions; ignored when `versions` is set) | Not applicable |
-| Maintenance | Automatic on new releases | Manual updates required |
-
-### Create or update a new lib
-
-Create a folder in `libs/`:
-
-```bash
-mkdir libs/<name>
-```
-
-Create a `config.json` in the new folder. This example renders a lib from CRDs:
-
-```json
-{
-  "libName": "<name>",
-  "description": "Generated Jsonnet library for <name>",
-  "specGenerator": {
-    "type": "github",
-    "repo": "https://github.com/<owner>/<name>",
-    "crdPath": "config/crd/bases",
-    "prefix": "^<prefix>\\.<name>\\..*",
-    "dedupeCrds": false
-  },
-  "specs": []
-}
-```
-
-Build the binary first (the Makefile expects `./libsonnet-gen` in the repo root):
-
-```bash
-go build -o libsonnet-gen .
-```
-
-Generate the library:
-
-```bash
-$ make libs/<name>
-```
-
-Pass `VERSIONS` to regenerate only specific versions:
-
-```bash
-$ make libs/<name> VERSIONS="1.27.0"
-```
-
-Or run the binary directly:
-
-```bash
-$ libsonnet-gen --target kubernetes --config libs/<name>/config.json
-```
-
-Append version outputs as positional arguments to regenerate only specific versions, e.g. `libsonnet-gen --target kubernetes --config libs/<name>/config.json 1.27.0`. Use the global `--debug` flag for verbose logging.
-
-### Generate Jsonnet from JSON Schema
-
-You can also generate a Jsonnet library directly from a JSON Schema file. This is useful for configuration files such as `.golangci.yml`, `package.json`, or any other schema-backed document.
-
-Create a small JSON Schema. For example, `config.schema.json`:
-
-```json
-{
-  "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "Config",
-  "type": "object",
-  "properties": {
-    "name": {
-      "type": "string"
-    },
-    "enabled": {
-      "type": "boolean"
-    }
-  }
-}
-```
-
-Run the generator:
-
-```bash
-$ libsonnet-gen --target jsonschema \
-  --schema ./config.schema.json \
-  --output ./config.libsonnet
-```
-
-The generated `config.libsonnet` looks like:
+## Using a generated library
 
 ```jsonnet
-{
-  withName(name): {
-    name: name,
-  },
-  withEnabled(enabled): {
-    enabled: enabled,
-  },
-}
-```
+local values = import 'cert-manager-values.libsonnet';
 
-Nested objects produce nested functions and additive objects (`+:`), so you can compose configuration pieces:
+values.withReplicaCount(2)
++ values.withCrds({ enabled: true })
++ values.prometheus.servicemonitor.withEnabled(true)
+```
 
 ```jsonnet
-// example from a schema with nested properties
-{
-  server: {
-    withPort(port): {
-      server+: {
-        port: port,
-      },
-    },
-  },
-}
+local k = import 'k8s/1.35/main.libsonnet';
+local deploy = k.apps.v1.deployment;
+local container = k.core.v1.container;
+
+deploy.new('web')
++ deploy.spec.withReplicas(3)
++ deploy.spec.template.spec.withContainers([
+  container.withName('web') + container.withImage('nginx:1.27'),
+])
 ```
 
-#### Flags
+### Generated helpers
 
-| Flag | Required | Description |
-|------|----------|-------------|
-| `--schema` | Yes | Path or URL to the JSON Schema file. |
-| `--output` | No | Output file path. If omitted, prints to stdout. |
+For each field:
 
-#### Array support
-
-Array properties generate three function types:
-
-```jsonnet
-{
-  // Replaces the entire array (wraps single values in a list automatically)
-  withTags(tags): {
-    tags: if std.isArray(v=tags) then tags else [tags],
-  },
-  // Appends to the existing array
-  withTagsMixin(tags): {
-    tags+: if std.isArray(v=tags) then tags else [tags],
-  },
-  // Transforms each element using a function
-  mapTags(f): {
-    tags: std.map(f, super.tags),
-  },
-}
-```
-
-For arrays of objects, nested helpers are also generated for constructing individual items:
-
-```jsonnet
-{
-  containers: {
-    withName(name): { containers+: { name: name } },
-    withImage(image): { containers+: { image: image } },
-  },
-}
-```
-
-If the array items have a `"name"` field, an additional `mapXyzByName` helper is generated for targeted updates:
-
-```jsonnet
-{
-  // Transforms only the element where item.name matches
-  mapContainersByName(name, transformFunc): {
-    containers: [if c.name == name then transformFunc(c) else c for c in super.containers],
-  },
-}
-```
-
-Example usage:
+| Helper | Generated for | Effect |
+|---|---|---|
+| `withXyz(value)` | every field | sets the field (arrays also accept a single value) |
+| `withXyzMixin(value)` | objects, maps, arrays | merges into / appends to the existing value |
+| `xyz.withAbc(...)` | objects with known properties | helpers for nested fields |
+| `mapXyz(f)` | arrays | `std.map(f, super.xyz)` |
+| `mapXyzByName(name, f)` | arrays whose items have a `name` | transforms only the matching element |
+| `xyz.withAbc(...)` | arrays of objects | builds a *single item*, to be passed to `withXyz` / `withXyzMixin` |
 
 ```jsonnet
 local lib = import './config.libsonnet';
 
-// Add containers and patch one by name
-local base = lib
-  + lib.withContainers([
-      { name: 'app', image: 'myapp:v1' },
-      { name: 'sidecar', image: 'busybox' },
-    ])
-  + lib.mapContainersByName('app', function(c)
-      c + { image: 'myapp:v2' }
-    );
-
-// Transform all tags
-base + lib.mapTags(function(t) 'release-' + t)
+lib.withContainers([
+  lib.containers.withName('app') + lib.containers.withImage('myapp:v1'),
+  { name: 'sidecar', image: 'busybox' },
+])
++ lib.mapContainersByName('app', function(c) c { image: 'myapp:v2' })
++ lib.mapTags(function(t) 'release-' + t)
 ```
 
-#### Other limitations
+For `jsonschema`, `openapi` and `helm` libraries the description, allowed
+values (`enum`) and default of a field are emitted as comments above its
+helpers, and objects with known properties additionally get
+`withXyz`/`withXyzMixin` to set them as a whole.
 
-- Schema composition with `anyOf`, `oneOf`, or external `$ref` is limited.
-- Empty object properties (`{}`) may appear when the schema declares an object but provides no properties.
-- Nested map helpers (`mapXyz` inside a `mapXyz` transform) are not supported. The helpers use `super` which only works in object merge contexts. For nested arrays, use `std.map` directly:
-  ```jsonnet
-  lib.mapContainers(function(c)
-    c {
-      ports: std.map(function(p) p { containerPort: 8080 }, super.ports),
-    }
-  )
-  ```
+### Field names
 
+Helpers are named after the field, converted to a Jsonnet identifier, while the
+generated object always uses the **exact** field name:
 
-## Customizing
+| Field | Helper | Sets |
+|---|---|---|
+| `replicas` | `withReplicas` | `replicas` |
+| `foo-bar`, `foo_bar`, `foo bar` | `withFooBar` | the original key |
+| `$schema`, `@type` | `withSchema`, `withType` | `$schema`, `@type` |
+| `1st` | `with1st` | `1st` |
+| `my.dotted` | `withMyDotted` | the single key `my.dotted` |
 
-Because the generator only creates the most minimal yet functional code, more
-sophisticated utilities like constructors (`deployment.new(name, replicas,
-containers)`, etc) are not created.
+When two fields map to the same name (e.g. `url` and `URL`), the field that is
+already in lowerCamelCase keeps the plain name and the other is renamed
+(`withURL`, or with a numeric suffix); a warning is logged.
 
-For that, there are two methods for extending:
+## Config files
 
-### `custom` patches
-
-The [`custom/`](https://github.com/thisisibrahimd/libsonnet-gen/tree/master/libs/k8s/custom)
-directory contains a set of `.libsonnet` files, that are _automatically merged_
-with the generated result in `main.libsonnet`, so they become part of the
-exported API.
-
-For example the patches in `libs/k8s`:
-
-```
-
-libs/k8s/
-├── config.json                      # Config to generate the k8s jsonnet libraries
-└── custom
-    └── core
-        ├── apps.libsonnet           # Constructors for `apps/v1` (daemonSet, deployment, statefulSet), ported from `ksonnet-gen` and `kausal.libsonnet`
-        ├── autoscaling.libsonnet    # Extends `autoscaling/v1` and `autoscaling/v2`
-        ├── batch.libsonnet          # Constructors for `batch/v1` (cronJob), ported from `kausal.libsonnet`
-        ├── core.libsonnet           # Constructors for `core/v1`, ported from `ksonnet-gen` and `kausal.libsonnet`
-        ├── list.libsonnet           # Adds `core.v1.List`
-        ├── rbac.libsonnet           # Adds helper functions to rbac objects
-        └── volumeMounts.libsonnet   # Adds helper functions to mount volumes
-```
-
-A reference for these must also be made in the `config.json`:
+`generate` reads a `config.json` and writes every target to
+`<outputDir>/<output>/` (`outputDir` and relative paths are relative to the
+config file). Unknown fields are rejected and all problems are reported at
+once.
 
 ```json
 {
-  "libName": "k8s",
+  "type": "kubernetes",
+  "libName": "cloudnative-pg",
+  "description": "Generated Jsonnet library for CloudNativePG",
+  "outputDir": ".",
   "specs": [
     {
-      "output": "<version>",
-      "patchDir": "custom/core"
+      "output": "1.27.0",
+      "prefix": "^io\\.cnpg\\.postgresql\\..*",
+      "crds": ["https://raw.githubusercontent.com/cloudnative-pg/cloudnative-pg/v1.27.0/config/crd/bases/postgresql.cnpg.io_clusters.yaml"],
+      "patchDir": "custom",
+      "extensionDir": "extensions"
     }
   ]
 }
 ```
 
+| `type` | Spec source fields |
+|---|---|
+| `kubernetes` (default) | `crds` (list) **or** `openapi` (one document or a list, e.g. the per-group `/openapi/v3` documents); `prefix` regex selects definitions |
+| `jsonschema` | `schema` |
+| `openapi` | `openapi` (one or a list); `prefix` regex selects schema names |
+| `helm` | `helm`: `{ "chart", "repo", "version", "schemaMode", "auth" }` |
+
+A failing version does not stop the others; the run reports every failed
+version and exits non-zero. Generating a Kubernetes target whose `prefix`
+matches nothing is an error rather than an empty library.
+
+### Discovering versions automatically
+
+Instead of `specs`, a `specGenerator` discovers versions.
+
+**CRDs from a GitHub repository** (`type: kubernetes`):
+
+```json
+{
+  "libName": "cloudnative-pg",
+  "specGenerator": {
+    "type": "github",
+    "repo": "https://github.com/cloudnative-pg/cloudnative-pg",
+    "crdPath": "config/crd/bases",
+    "prefix": "^io\\.cnpg\\.postgresql\\..*"
+  }
+}
+```
+
+| Field | Default | |
+|---|---|---|
+| `versionLimit` | `10` | newest N matching tags (mutually exclusive with `versions`) |
+| `versions` | | exact versions (without prefix); tag discovery is skipped |
+| `versionPrefix` | `"v"` | prepended to `versions` to form the git ref |
+| `includeVersions` | `^v?\d+\.\d+\.\d+$` | regex filter on tag names |
+| `dedupeCrds` | `true` | skip versions whose CRD directory is identical to the previous one |
+| `patchDir`, `extensionDir` | | applied to every discovered version |
+
+Set `GITHUB_TOKEN` to raise the GitHub API rate limit from 60 to 5,000
+requests per hour (`GITHUB_TOKEN=$(gh auth token) libsonnet-gen generate ...`).
+The token is only sent to GitHub hosts.
+
+**Helm chart versions** (`type: helm`), from a chart repository's `index.yaml`
+or an OCI registry's tags:
+
+```json
+{
+  "type": "helm",
+  "libName": "podinfo-values",
+  "specGenerator": {
+    "type": "helm",
+    "chart": "oci://ghcr.io/stefanprodan/charts/podinfo",
+    "versionLimit": 5
+  }
+}
+```
+
+`repo` + `chart` (name) works the same way for classic repositories.
+`includeVersions`, `versions`, `versionLimit`, `schemaMode` and `auth` are
+supported.
+
+## Helm charts
+
+### Chart sources
+
+| | |
+|---|---|
+| `--chart app --repo https://charts.example.com` | classic chart repository (`index.yaml`) |
+| `--chart app --repo mycompany` | a repository added with `helm repo add mycompany ...` |
+| `--chart app --repo oci://ghcr.io/org/charts` | OCI registry namespace |
+| `--chart oci://ghcr.io/org/charts/app[:1.2.3]` | OCI reference |
+| `--chart ./app-1.2.3.tgz`, `--chart https://.../app-1.2.3.tgz` | packaged chart |
+| `--chart ./app` | unpacked chart directory |
+
+`--chart-version` selects the version (`1.2.3` and `v1.2.3` both match);
+without it the newest stable (non-prerelease) version is used. OCI chart
+layers are verified against their sha256 digest. Archives are read in memory
+with size limits; nothing is extracted to disk.
+
+### Values schema
+
+`--schema-mode` (`schemaMode` in config) selects where the schema comes from:
+
+| Mode | |
+|---|---|
+| `auto` (default) | `values.schema.json` if the chart has one, otherwise inferred from `values.yaml` |
+| `schema` | `values.schema.json`; fails if the chart has none |
+| `infer` | always inferred from `values.yaml` |
+| `merge` | `values.schema.json`, plus keys (and descriptions/defaults) that only appear in `values.yaml` |
+
+Inference from `values.yaml` follows the YAML types (`replicas: 1` is an
+integer, `tag: "1.0"` a string), leaves `null` values untyped, treats `{}` as a
+free-form map, uses the union of all list elements for list items, and
+resolves anchors, aliases and `<<` merge keys. Descriptions come from
+[helm-docs](https://github.com/norwoodj/helm-docs) `# -- text` comments,
+bitnami `## @param path text` annotations, or otherwise the comment block
+directly above a key (lines that look like commented-out YAML are ignored).
+
+A schema that does not compile (e.g. invalid keywords, regexes Go cannot
+parse) is retried in a reduced form; in `auto` mode generation falls back to
+inference as a last resort.
+
+**Subcharts** bundled in `charts/` (archives or directories, at any depth) are
+included under their alias or name, each with its own schema or inference.
+Dependencies that are only declared in `Chart.yaml` and not vendored (run
+`helm dependency build` first) are not included, nor are `import-values`.
+
+### Private repositories and registries
+
+Credentials are resolved in this order:
+
+1. explicit: `--username` with `--password-stdin` (or
+   `LIBSONNET_GEN_HELM_USERNAME` / `LIBSONNET_GEN_HELM_PASSWORD`), or in a
+   config `"auth": {"usernameEnv": "REG_USER", "passwordEnv": "REG_PASS"}`
+   naming environment variables (secrets are never stored in config files);
+2. the **Helm CLI's** stored logins: `repositories.yaml` (written by
+   `helm repo add --username ...`, including `caFile`/`certFile`/`keyFile`,
+   `insecure_skip_tls_verify` and `pass_credentials_all`) and the registry
+   config written by `helm registry login`, including the system credential
+   store it references (macOS keychain, Windows credential manager, ...);
+3. anonymous access.
+
+Helm's files are found like Helm does (`$HELM_REPOSITORY_CONFIG`,
+`$HELM_REGISTRY_CONFIG`, `$HELM_CONFIG_HOME`, `$XDG_CONFIG_HOME/helm`, then the
+platform default) and can be overridden with `--repository-config` /
+`--registry-config` or ignored with `--no-helm-credentials`.
+
+TLS: `--ca-file`, `--cert-file`/`--key-file` (mTLS),
+`--insecure-skip-tls-verify` (`caFile`, `certFile`, `keyFile`,
+`insecureSkipTLSVerify` under `auth` in config).
+
+Safety rules: repository credentials are only sent to the repository's host
+(chart archives hosted elsewhere get them only with `--pass-credentials`),
+credentials are never sent over plain `http://` unless `--plain-http` is set,
+and secrets are redacted from logs and errors.
+
+```bash
+helm registry login registry.example.com          # once
+libsonnet-gen helm --chart oci://registry.example.com/charts/app --chart-version 1.2.3
+
+echo "$TOKEN" | libsonnet-gen helm --chart app --repo https://charts.example.com \
+  --username ci --password-stdin
+```
+
+## Customizing
+
+Because the generator only creates minimal yet functional code, more
+sophisticated utilities like constructors (`deployment.new(name, replicas,
+containers)`) are added by hand. There are two methods for extending.
+
+### `custom` patches
+
+`.libsonnet` files in `patchDir` are copied to `_custom/` (keeping their
+relative paths) and *automatically merged* with the generated result in
+`main.libsonnet`, so they become part of the exported API. For example the
+patches in `libs/k8s`:
+
+```
+libs/k8s/
+├── config.json
+└── custom
+    └── core
+        ├── apps.libsonnet           # Constructors for apps/v1 (daemonSet, deployment, statefulSet)
+        ├── autoscaling.libsonnet    # Extends autoscaling/v1 and autoscaling/v2
+        ├── batch.libsonnet          # Constructors for batch/v1 (cronJob)
+        ├── core.libsonnet           # Constructors for core/v1
+        ├── list.libsonnet           # Adds core.v1.List
+        ├── rbac.libsonnet           # Adds helper functions to rbac objects
+        └── volumeMounts.libsonnet   # Adds helper functions to mount volumes
+```
+
+```json
+{ "libName": "k8s", "specs": [{ "output": "<version>", "openapi": "...", "patchDir": "custom/core" }] }
+```
+
 ### Extensions
 
-Extensions serve a similar purpose as `custom/` patches, but are **not
-automatically applied**. However, they are still part of the final artifact, but
-need to added by the user themselves.
-
-Extensions can be applied as so:
+Files in `extensionDir` are copied to `extensions/` but are **not applied
+automatically**; users import them explicitly:
 
 ```jsonnet
 (import "github.com/jsonnet-libs/k8s-libsonnet/1.21/main.libsonnet")
 + (import "github.com/jsonnet-libs/k8s-libsonnet/extensions/<name>.libsonnet")
 ```
 
-A reference for these must also be made in the `config.json`:
+## Output and reliability
 
-```json
-{
-  "libName": "k8s",
-  "specs": [
-    {
-      "output": "<version>",
-      "extensionDir": "extensions/core"
-    }
-  ]
-}
+- Every file is rendered and validated in memory first; if any file is invalid
+  Jsonnet, nothing is written and the previous library stays intact.
+- Regenerating removes the generator-owned entries (`gen.libsonnet`,
+  `main.libsonnet`, `_gen/`, `_custom/`, `extensions/`) first, so kinds that
+  disappeared upstream do not linger. Other files in the directory are kept.
+- Single-file output (`-o`) is written atomically.
+- HTTP requests time out after 60s and are retried with exponential backoff on
+  network errors, HTTP 429 and 5xx (honouring `Retry-After`); responses are
+  limited to 512 MiB.
+
+## Development
+
+```bash
+make            # list targets
+make build      # ./libsonnet-gen
+make all        # go vet, golangci-lint, gofmt check, race tests (what CI runs)
+make go/lint    # golangci-lint only (version pinned in mise.toml)
+make libs/k8s VERSIONS="1.35"
+make test/golden
 ```
+
+See [TESTING.md](TESTING.md) for the test layout.
+
+### Release notes and releases
+
+Every pull request with a user-facing change adds a change note with
+[changie](https://changie.dev) (installed by `mise install`). CI fails a pull
+request without one, unless it only touches docs, tests, CI or `libs/`, or is
+labeled `skip-changelog`.
+
+```bash
+make changelog/new                         # add a note: Added, Changed, Removed, Fixed or Security
+make changelog/preview                     # release notes of the next version
+make release/notes                         # write .changes/<version>.md (VERSION=auto|patch|minor|vX.Y.Z, PRERELEASE=alpha.1)
+git add .changes && git commit -m 'release: v0.5.0'
+git tag v0.5.0 && git push origin HEAD v0.5.0
+```
+
+Pushing the tag runs GoReleaser, which publishes `.changes/<tag>.md` as the
+GitHub release notes. Until v1.0.0, breaking changes bump the minor version.
+
+## Limitations
+
+- Generic `openapi` and `jsonschema` libraries are a single file. Referenced
+  schemas are expanded inline, so very large specs produce very large files
+  (GitHub's REST API description yields ~330k lines); see issue #15.
+- `anyOf`/`oneOf` alternatives are offered as the union of their properties;
+  `not`, `if`/`then`/`else` conditions and `patternProperties` names are not
+  modelled.
+- Nested map helpers (`mapXyz` inside a `mapXyz` transform) are not supported,
+  as they rely on `super`. For nested arrays use `std.map` directly:
+  ```jsonnet
+  lib.mapContainers(function(c) c {
+    ports: std.map(function(p) p { containerPort: 8080 }, super.ports),
+  })
+  ```

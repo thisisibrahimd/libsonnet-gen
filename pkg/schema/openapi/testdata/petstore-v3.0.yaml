@@ -1,0 +1,28 @@
+openapi: 3.0.3
+info: {title: Petstore, version: "1.0"}
+paths: {}
+components:
+  schemas:
+    Pet:
+      allOf:
+        - $ref: '#/components/schemas/NewPet'
+        - type: object
+          properties:
+            id: {type: integer, format: int64, minimum: 1, exclusiveMinimum: true}
+    NewPet:
+      type: object
+      description: A pet to add
+      properties:
+        name: {type: string, pattern: '^(?!-)[a-z]+$'}
+        nickname: {type: string, nullable: true}
+        owner:
+          nullable: true
+          allOf: [{$ref: '#/components/schemas/Owner'}]
+        "x/y": {type: string}
+    Owner:
+      type: object
+      properties:
+        email: {type: string, format: email}
+        pets:
+          type: array
+          items: {$ref: '#/components/schemas/Pet'}

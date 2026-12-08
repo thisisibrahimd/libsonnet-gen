@@ -1,0 +1,43 @@
+# go/ targets. (Not named Makefile.go: the Go toolchain would treat it as Go source.)
+
+GO_PACKAGES ?= ./...
+GO_FMT_PATHS ?= cmd pkg main.go
+GOLANGCI_LINT ?= golangci-lint
+
+## Download Go module dependencies
+go/deps:
+	$(GO) mod download
+
+## Build the binary into $(BINARY)
+go/build: go/deps
+	$(GO) build -o $(BINARY) .
+
+## Install the binary into GOBIN
+go/install: go/deps
+	$(GO) install .
+
+## Run go vet
+go/vet:
+	$(GO) vet $(GO_PACKAGES)
+
+## Format Go sources
+go/fmt:
+	gofmt -w $(GO_FMT_PATHS)
+
+## Fail if Go sources are not gofmt-formatted
+go/fmt-check:
+	@scripts/check-gofmt.sh $(GO_FMT_PATHS)
+
+## Run golangci-lint (config: .golangci.yml)
+go/lint:
+	$(GOLANGCI_LINT) run $(GO_PACKAGES)
+
+## Apply golangci-lint formatters (gofumpt, goimports)
+go/lint-fmt:
+	$(GOLANGCI_LINT) fmt $(GO_PACKAGES)
+
+## Tidy go.mod and go.sum
+go/tidy:
+	$(GO) mod tidy
+
+.PHONY: go/deps go/build go/install go/vet go/fmt go/fmt-check go/lint go/lint-fmt go/tidy

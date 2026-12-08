@@ -3,3 +3,7 @@ dist/
 
 libs/*/*
 !libs/*/config.json
+
+# built by make build
+/libsonnet-gen
+coverage.out

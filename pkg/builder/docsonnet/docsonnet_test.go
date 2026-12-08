@@ -4,8 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	j "github.com/thisisibrahimd/libsonnet-gen/pkg/builder"
 	"github.com/sebdah/goldie/v2"
+
+	j "github.com/thisisibrahimd/libsonnet-gen/pkg/builder"
 )
 
 // assertRender verifies that the rendered Type matches the golden file.
@@ -127,34 +128,28 @@ func TestArgs(t *testing.T) {
 
 func TestArgs_Panics(t *testing.T) {
 	tests := []struct {
-		name    string
-		fn      func()
-		wantMsg string
+		name string
+		args []string
 	}{
 		{
-			name:    "single arg (odd)",
-			fn:      func() { Args("name") },
-			wantMsg: "Args expects even number of arguments",
+			name: "single arg (odd)",
+			args: []string{"name"},
 		},
 		{
-			name:    "three args (odd)",
-			fn:      func() { Args("name", "String", "extra") },
-			wantMsg: "Args expects even number of arguments",
+			name: "three args (odd)",
+			args: []string{"name", "String", "extra"},
 		},
 		{
-			name:    "five args (odd)",
-			fn:      func() { Args("a", "1", "b", "2", "c") },
-			wantMsg: "Args expects even number of arguments",
+			name: "five args (odd)",
+			args: []string{"a", "1", "b", "2", "c"},
 		},
 		{
-			name:    "seven args (odd)",
-			fn:      func() { Args("a", "1", "b", "2", "c", "3", "d") },
-			wantMsg: "Args expects even number of arguments",
+			name: "seven args (odd)",
+			args: []string{"a", "1", "b", "2", "c", "3", "d"},
 		},
 		{
-			name:    "nine args (odd)",
-			fn:      func() { Args("a", "1", "b", "2", "c", "3", "d", "4", "e") },
-			wantMsg: "Args expects even number of arguments",
+			name: "nine args (odd)",
+			args: []string{"a", "1", "b", "2", "c", "3", "d", "4", "e"},
 		},
 	}
 
@@ -165,14 +160,12 @@ func TestArgs_Panics(t *testing.T) {
 				if r == nil {
 					t.Fatal("expected panic, but did not panic")
 				}
-				if tt.wantMsg != "" {
-					msg := r.(string)
-					if msg != tt.wantMsg && !strings.Contains(msg, tt.wantMsg) {
-						t.Errorf("panic message = %q, want to contain %q", msg, tt.wantMsg)
-					}
+				const want = "Args expects even number of arguments"
+				if msg, _ := r.(string); !strings.Contains(msg, want) {
+					t.Errorf("panic message = %q, want to contain %q", msg, want)
 				}
 			}()
-			tt.fn()
+			Args(tt.args...)
 		})
 	}
 }

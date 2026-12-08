@@ -1,47 +1,61 @@
 # libsonnet-gen — Agent Notes
 
 ## What this repo does
-Code generator for Jsonnet Kubernetes libraries. Consumes OpenAPI v2 (Swagger), CRDs, or JSON Schema → produces `.libsonnet` files.
+Code generator for Jsonnet libraries. Consumes Kubernetes OpenAPI v2/v3, CRDs, JSON Schema, generic OpenAPI (Swagger 2.0, OAS 3.0/3.1) and Helm chart values → produces `.libsonnet` files.
 
 ## Key commands
 ```bash
-go test ./...                          # run all tests
-make test                              # same
-make libs/<name>                       # generate a library from libs/<name>/config.json
+make                                   # list targets (Cloud Posse style, targets live in tasks/Makefile.*)
+make build                             # ./libsonnet-gen
+make all                               # lint + race tests (what CI runs)
+make test                              # go test ./...
+make libs/<name>                       # build, then generate libs/<name>/config.json
 make libs/<name> VERSIONS="1.27.0"     # regenerate specific versions only
-go build -o libsonnet-gen .            # build binary (Makefile expects ./libsonnet-gen in repo root)
-go install .                           # installs as "libsonnet-gen" (module name)
+make libs/all                          # regenerate every library (LIBS_PARALLEL=4)
+make test/golden                       # regenerate golden fixtures (jsonschema + kubernetes compilers)
+make changelog/preview                 # release notes of the next version
+make release/notes PRERELEASE=alpha.1  # write .changes/<version>.md, then commit and tag
 ```
 
-## Library generation
-- `libs/` contains 100+ pre-configured CRD-based libraries, each with its own `config.json`
-- `libsonnet-gen --target kubernetes --config libs/<name>/config.json` — run directly (add `--debug` for verbose logging)
-- `libsonnet-gen --target jsonschema --schema <path> --output <path>` — generate from JSON Schema instead
-- `outputDir` in config.json is relative to the config file's directory, not cwd
-
-## Golden tests
-```bash
-make update-golden-test-data           # regenerate all golden .libsonnet fixtures
-go test ./pkg/compiler/jsonschemacompiler/... -update   # same, targeted
-```
-Golden files live in `pkg/compiler/jsonschemacompiler/testdata/TestCompileLibsonnet/*.golden.libsonnet`.
+## CLI
+- `libsonnet-gen generate --config <file> [versions...]` — any config `type` (kubernetes, jsonschema, openapi, helm)
+- `libsonnet-gen jsonschema --schema <path|url> [-o file]`
+- `libsonnet-gen openapi --spec <path|url> [--spec ...] [--include regex] [-o file]`
+- `libsonnet-gen helm --chart <name|oci://...|.tgz|dir> [--repo url|name|oci://] [--chart-version v] [--schema-mode auto|schema|infer|merge] [-o file]`
+- `--debug`, `--log-format json`; logs go to stderr.
+- `outputDir` and relative paths in config.json are relative to the config file's directory, not cwd.
 
 ## Code generation pipeline
+Packages are organized by stage; dependencies only point forward.
 ```
-config.json → specGenerator (optional) → specs[] → model.Load() → render → writer (disk)
+config.json → discovery (optional) → targets → source → schema → compiler → library layout → writer
 ```
-- **OpenAPI/CRD path**: `pkg/model/modifiers.go` (model) → `pkg/render/modifiers.go` (render)
-- **JSON Schema path**: `pkg/compiler/jsonschemacompiler/jsonschemacompiler.go` (standalone compiler)
-- **Builder**: `pkg/builder/` — generates Jsonnet AST from Go (Func, Object, Call, List, etc.)
-- **CLI entry**: `main.go` → `cmd/libsonnet-gen/root.go` (urfave/cli/v3)
+| Stage | Package | Role |
+|---|---|---|
+| CLI | `cmd/libsonnet-gen/` | flags and I/O only; one file per subcommand |
+| config | `pkg/config/` | config.json types, defaults, validation |
+| orchestration | `pkg/pipeline/` | runs the steps of each library type (`steps` table) |
+| discovery | `pkg/discovery/` | versions from GitHub tags (CRDs) or Helm chart versions |
+| source | `pkg/source/fetch/` | HTTP/file client: timeouts, retries, size limit, GITHUB_TOKEN only to GitHub hosts, `Redact` |
+| source | `pkg/source/helm/` | picks the chart source (repo, OCI, archive, dir); subpackages `chart` (model, archives, subcharts, version selection), `repo` (index.yaml), `registry` (OCI client), `credentials` (Helm CLI logins, credential helpers, TLS), `helmtest` (test helpers) |
+| schema | `pkg/schema/` | load/compile JSON Schema (JSON/YAML, lenient regexes), `Sanitize` |
+| schema | `pkg/schema/openapi/` | OpenAPI 2.0/3.0/3.1 → JSON Schema |
+| schema | `pkg/schema/helmvalues/` | chart → values JSON Schema (values.schema.json, values.yaml inference, merge) |
+| schema | `pkg/schema/swagger/`, `pkg/schema/crd/` | Kubernetes OpenAPI / CRDs → resolved definitions |
+| compiler | `pkg/compiler/jsonschema/` | JSON Schema → single-file helper library (jsonschema, openapi, helm) |
+| compiler | `pkg/compiler/kubernetes/` (+ `model/`, `render/`) | definitions → multi-file group/version/kind library |
+| output | `pkg/builder/` (+ `docsonnet/`) | Jsonnet AST, identifiers, `SortFields` |
+| output | `pkg/library/` | library directory layout, patches/extensions, main.libsonnet |
+| output | `pkg/writer/` | `Format`, all-or-nothing `WriteDir`, atomic `WriteFile` |
 
 ## Modifiers model
 For each field, the generator creates:
 - `withXyz(value)` — replaces the value (for arrays: accepts single or list, wraps if needed)
 - `withXyzMixin(value)` — appends to existing value (`+:`)
-- For array-of-object fields: nested helpers like `containers: { withName(), withImage() }`
+- For array-of-object fields: nested helpers like `containers: { withName(), withImage() }` that build a single item
 - `mapXyz(f)` — maps `std.map(f, super.field)` over each element (all arrays)
 - `mapXyzByName(name, transformFunc)` — transforms only the element where `item.name == name` (arrays whose items have a `"name"` property)
+- Helper names are sanitized identifiers; the generated object always uses the original key. Name clashes are renamed with a warning.
 
 ## Custom patches vs extensions
 - **`custom/`** — auto-merged into `main.libsonnet` during generation. Declare via `"patchDir": "custom/core"` in `config.json`.
@@ -49,14 +63,25 @@ For each field, the generator creates:
 
 ## Toolchain
 - Go 1.26.6 (exact, see `go.mod`)
-- `go-jsonnet` 0.22.0 for running generated libsonnet
+- `go-jsonnet` (go.mod) for formatting and evaluating generated libsonnet in tests
 - Managed via `mise.toml` — run `mise install` if tools are missing
-- CI: `make test` only — no lint or typecheck step
-- Release: push `v*` tag → GoReleaser → GitHub releases + GHCR Docker images (`.github/workflows/release.yml`)
+- CI: `make all` (go vet, golangci-lint, gofmt check, race tests)
+- Lint: golangci-lint v2, config in `.golangci.yml`; `make go/lint`, `make go/lint-fmt` (gofumpt + goimports). `//nolint` needs a specific linter and an explanation.
+- Release: `make release/notes`, commit `.changes/<tag>.md`, push the `v*` tag → GoReleaser → GitHub release (notes = `.changes/<tag>.md`) + GHCR Docker images (`.github/workflows/release.yml`); version injected into `pkg/version.Version`. The release fails if the tag has no notes file.
+- Change notes: every user-facing change adds one with changie, which CI enforces (`.github/workflows/changelog.yml`). Non-interactive: `CHANGIE_LEGACY_PROMPTS=off changie new -i=false -k Added -b "..." [-m PR=123]`. Kinds: Added, Changed, Removed, Fixed, Security. There is no CHANGELOG.md; each release has only its own notes. Before v1.0.0 nothing bumps the major version (breaking changes bump the minor version). `.changes/v0.4.2.md` is the baseline for the version count.
 
 ## Gotchas
-- The Makefile expects `./libsonnet-gen` in the repo root — build before running `make libs/*`.
-- `specGenerator` and manual `specs` are mutually exclusive modes in `config.json`.
+- `make libs/*` builds `./libsonnet-gen` first; override with `BINARY=...`.
+- The Go task file is `tasks/Makefile.golang`, not `Makefile.go` — `go vet ./...` would try to parse a `.go` file.
+- `specGenerator` and manual `specs` are mutually exclusive in `config.json`; unknown fields are rejected.
+- `pkg/config/config_test.go` loads every `libs/*/config.json` — a broken library config fails the tests.
+- The writer formats all files before writing anything and deletes generator-owned entries (`gen.libsonnet`, `main.libsonnet`, `_gen/`, `_custom/`, `extensions/`) before writing.
 - GitHub auto-discovery needs `GITHUB_TOKEN` for rate limits (60/hr unauth, 5000/hr with token).
+- Helm credentials: never put secrets in config.json (only `usernameEnv`/`passwordEnv`); don't read Docker config directly — only the Helm CLI's registry config and the credential helpers it names.
 - When adding new builder types, update both `String()` output and `Name()` — the Object builder uses child `Name()` as the object key.
-- Hyphenated field names (e.g. `local-prefixes`) need bracket notation in generated Jsonnet: `super['field-name']` not `super.field-name`.
+- A package has one stage/job; schema packages return compiled schemas and never call a compiler, compilers never fetch.
+- Field names that aren't identifiers need bracket notation: use `builder.FieldAccess`/`QuoteString`, never string concatenation.
+- No test may need the network; use `httptest` servers.
+- Errors: create and wrap with `github.com/mdobak/go-xerrors` (`xerrors.New`, `xerrors.Newf("...: %w", err)`), which records a stack trace; use `xerrors.Message(f)` for errors that need none (validation messages, sentinels) and `xerrors.Append` for multi-errors. `errors.Is`/`errors.As` stay stdlib. Don't use `fmt.Errorf`/`errors.New`/`errors.Join`.
+- Logging: `log/slog` only, always to stderr. `cmd.SetupLogging` installs a charmbracelet/log handler (text) or slog JSON. Log errors as `slog.Any("error", err)`: multi-errors are listed one per line, and stack traces (this module's frames) are printed with `--debug` in text and always in JSON.
+- Collections: `samber/lo` for slice transforms (`lo.Map`, `lo.Filter`, `lo.Without`, `lo.Keys`); `slices.Sorted(maps.Keys(m))` for sorted map keys.

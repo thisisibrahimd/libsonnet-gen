@@ -1,0 +1,3 @@
+kind: Security
+body: Helm credentials are sent only to the repository or registry they belong to (unless `passCredentials`), never over plain http (unless `--plain-http`), and are redacted from logs and errors. `config.json` only names environment variables for secrets.
+time: 2026-12-08T12:49:08.062663-05:00

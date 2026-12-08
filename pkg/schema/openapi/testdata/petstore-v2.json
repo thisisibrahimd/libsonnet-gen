@@ -1,0 +1,24 @@
+{
+  "swagger": "2.0",
+  "info": {"title": "Petstore", "version": "1.0"},
+  "paths": {},
+  "definitions": {
+    "Pet": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "id": {"type": "integer", "format": "int64"},
+        "name": {"type": "string", "example": "doggie", "required": true},
+        "category": {"$ref": "#/definitions/Category"},
+        "photoUrls": {"type": "array", "items": {"type": "string"}},
+        "tags": {"type": "array", "items": {"$ref": "#/definitions/Tag"}},
+        "status": {"type": "string", "enum": ["available", "pending", "sold"], "description": "pet status in the store"},
+        "upload": {"type": "file"},
+        "x-internal": {"type": "string", "x-vendor": true}
+      }
+    },
+    "Category": {"type": "object", "properties": {"id": {"type": "integer"}, "name": {"type": "string"}}},
+    "Tag": {"type": "object", "properties": {"id": {"type": "integer"}, "name": {"type": "string"}}},
+    "Status": {"type": "string"}
+  }
+}

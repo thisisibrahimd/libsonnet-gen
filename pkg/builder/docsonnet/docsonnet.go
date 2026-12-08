@@ -6,9 +6,6 @@
 package docsonnet
 
 import (
-	"fmt"
-	"strings"
-
 	j "github.com/thisisibrahimd/libsonnet-gen/pkg/builder"
 )
 
@@ -49,10 +46,7 @@ func Args(s ...string) []j.Type {
 // dTRef returns a safe reference to d.T.<type>, using bracket notation
 // when the type is a reserved Jsonnet keyword.
 func dTRef(typeName string) string {
-	if j.IsReservedKeyword(typeName) || strings.ContainsAny(typeName, "-./") || strings.HasPrefix(typeName, "#") {
-		return fmt.Sprintf("d.T['%s']", typeName)
-	}
-	return "d.T." + typeName
+	return j.FieldAccess("d.T", typeName)
 }
 
 // Func creates a docsonnet function documentation entry.

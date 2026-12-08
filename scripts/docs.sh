@@ -5,13 +5,13 @@ IFS=$'\n\t'
 INPUT_DIR=$1
 OUTPUT_DIR=$2
 
-CONFIG_FILE="${INPUT_DIR}/config.yml"
+CONFIG_FILE="${INPUT_DIR}/config.json"
 
 DOCS="${OUTPUT_DIR}/docs"
 
 mkdir -p "${DOCS}"
 
-LIBS=$(yq e '.specs[]|.output' - < "${CONFIG_FILE}")
+LIBS=$(yq -p=json e '.specs[]|.output' - < "${CONFIG_FILE}")
 
 pushd "${OUTPUT_DIR}"
 for d in ${LIBS}; do

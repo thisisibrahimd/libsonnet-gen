@@ -65,13 +65,12 @@ type Doc struct {
 
 // String renders the full document: locals followed by the root expression.
 func (d Doc) String() string {
-	s := ""
+	var b strings.Builder
 	for _, l := range d.Locals {
-		s += fmt.Sprintf("local %s = %s;\n", l.Name(), l.String())
+		fmt.Fprintf(&b, "local %s = %s;\n", l.Name(), l.String())
 	}
-
-	s += d.Root.String()
-	return s
+	b.WriteString(d.Root.String())
+	return b.String()
 }
 
 // Type is the interface implemented by all Jsonnet constructs.

@@ -8,7 +8,8 @@ import (
 	"testing"
 
 	"github.com/sebdah/goldie/v2"
-	"github.com/thisisibrahimd/libsonnet-gen/pkg/format"
+
+	"github.com/thisisibrahimd/libsonnet-gen/pkg/writer"
 )
 
 // assertRender verifies that the rendered Type matches the golden file.
@@ -31,16 +32,16 @@ func assertRender(t *testing.T, name string, o Type) {
 
 // assertValidJsonnet verifies that output is syntactically valid Jsonnet
 // by running it through the go-jsonnet formatter, which parses before formatting.
-func assertValidJsonnet(t *testing.T, name string, output string) {
+func assertValidJsonnet(t *testing.T, name, output string) {
 	t.Helper()
 	formatDebug(t, name, output)
 }
 
 // formatDebug formats content and, on failure, writes the raw output to a temp
 // file for inspection. Test helper only — not exposed to end users.
-func formatDebug(t *testing.T, path string, content string) {
+func formatDebug(t *testing.T, path, content string) {
 	t.Helper()
-	_, err := format.Format(path, content)
+	_, err := writer.Format(path, content)
 	if err != nil {
 		debugPath := filepath.Join(t.TempDir(), filepath.Base(path)+".libsonnet")
 		os.WriteFile(debugPath, []byte(content), 0o644)
@@ -72,7 +73,7 @@ func assertPanics(t *testing.T, name string, fn func(), wantMsg string) {
 // Use when rendering is not via Doc{Root: Type}, e.g. Doc with Locals.
 // Spaces in name are replaced with underscores for valid filenames.
 // Output is validated as syntactically valid Jsonnet.
-func assertRenderBytes(t *testing.T, name string, output string) {
+func assertRenderBytes(t *testing.T, name, output string) {
 	t.Helper()
 	assertValidJsonnet(t, name, output)
 

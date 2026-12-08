@@ -40,7 +40,7 @@
     },
     {
       "output": "function-kcl/0.12.0",
-      "prefix": "^dev\\.kcl\\.krm\\.kclinputs\\..*",
+      "prefix": "^dev\\.kcl\\.krm\\..*",
       "crds": [
         "https://raw.githubusercontent.com/crossplane-contrib/function-kcl/refs/tags/v0.12.0/package/input/krm.kcl.dev_kclinputs.yaml"
       ]

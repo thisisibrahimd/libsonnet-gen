@@ -1,0 +1,24 @@
+TEST_FLAGS ?=
+
+## Run all tests
+test/unit:
+	$(GO) test $(TEST_FLAGS) $(GO_PACKAGES)
+
+## Run all tests with the race detector
+test/race:
+	$(GO) test -race $(TEST_FLAGS) $(GO_PACKAGES)
+
+## Run tests, skipping the large Kubernetes integration test
+test/short:
+	$(GO) test -short $(TEST_FLAGS) $(GO_PACKAGES)
+
+## Write a coverage report to coverage.out
+test/coverage:
+	$(GO) test -coverprofile=coverage.out $(GO_PACKAGES)
+	$(GO) tool cover -func=coverage.out | tail -1
+
+## Regenerate all golden test fixtures
+test/golden:
+	$(GO) test ./pkg/compiler/jsonschema/ ./pkg/compiler/kubernetes/ -update
+
+.PHONY: test/unit test/race test/short test/coverage test/golden
