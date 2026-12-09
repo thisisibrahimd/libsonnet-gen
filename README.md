@@ -230,6 +230,75 @@ or an OCI registry's tags:
 `includeVersions`, `versions`, `versionLimit`, `schemaMode` and `auth` are
 supported.
 
+## Manifest
+
+A project that uses several libraries declares them all in one manifest,
+`libsonnet-gen.json`, at its root. Each entry is the body of a
+`<name>.libsonnet-gen.json` file plus `output`, the directory the library is
+written to, so a library moves between the two by copy and paste. A source
+field (`crds`, `openapi`, `schema` or `helm`) directly in the entry declares a
+single version written straight into `output`.
+
+```json
+{
+  "$schema": "https://raw.githubusercontent.com/thisisibrahimd/libsonnet-gen/main/schema/libsonnet-gen.schema.json",
+  "libraries": {
+    "cert-manager": {
+      "output": "lib/cert-manager",
+      "prefix": "^io\\.cert-manager\\..*",
+      "specGenerator": {
+        "type": "github",
+        "repo": "https://github.com/cert-manager/cert-manager",
+        "crdPath": "deploy/crds",
+        "versionLimit": 3
+      }
+    },
+    "podinfo": {
+      "output": "lib/podinfo",
+      "type": "helm",
+      "helm": { "chart": "oci://ghcr.io/stefanprodan/charts/podinfo", "version": "6.7.1" }
+    }
+  }
+}
+```
+
+- The library name is the entry's key (letters, digits, `.`, `_`, `-`).
+- `output` is relative to the project root and must stay inside it; outputs
+  of different libraries must not be equal or nested.
+- Relative input paths (CRDs, schemas, local charts, `patchDir`,
+  `extensionDir`, TLS files) are relative to the project root.
+- `$schema` gives editors completion and documentation
+  ([schema/libsonnet-gen.schema.json](schema/libsonnet-gen.schema.json)).
+
+```bash
+libsonnet-gen init        # write an empty libsonnet-gen.json here; never overwrites
+libsonnet-gen validate    # check it: offline, read-only, every problem with its JSON path
+```
+
+Commands find the manifest in the current directory or the nearest parent, or
+take `--manifest <file>`. `validate` checks syntax, unknown fields, every
+library rule, overlapping outputs and that local files exist; it never
+fetches or writes anything, so it suits editors, pre-commit hooks and CI.
+With `--log-format json` each problem is one record with `path`, `library`
+and `msg`:
+
+```yaml
+# .pre-commit-config.yaml
+- repo: local
+  hooks:
+    - id: libsonnet-gen-validate
+      name: libsonnet-gen validate
+      entry: libsonnet-gen validate
+      language: system
+      files: ^libsonnet-gen\.json$
+      pass_filenames: false
+```
+
+```yaml
+# GitHub Actions
+- run: libsonnet-gen --log-format json validate
+```
+
 ## Helm charts
 
 ### Chart sources

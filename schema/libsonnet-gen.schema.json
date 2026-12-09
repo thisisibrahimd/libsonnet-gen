@@ -136,12 +136,14 @@
         "prefix": { "$ref": "#/$defs/prefix" },
         "include": { "$ref": "#/$defs/include" },
         "patchDir": {
-          "description": "Directory of .libsonnet patches merged into every version's main.libsonnet.",
-          "$ref": "#/$defs/relativePath"
+          "description": "Directory of .libsonnet patches merged into every version's main.libsonnet (path relative to the project root).",
+          "type": "string",
+          "minLength": 1
         },
         "extensionDir": {
-          "description": "Directory of .libsonnet extensions copied into every version's extensions/ (not applied automatically).",
-          "$ref": "#/$defs/relativePath"
+          "description": "Directory of .libsonnet extensions copied into every version's extensions/, not applied automatically (path relative to the project root).",
+          "type": "string",
+          "minLength": 1
         },
         "specs": {
           "description": "Versions of the library, each generated into `output/<spec output>`. A single spec may omit its output and is then generated straight into `output`.",

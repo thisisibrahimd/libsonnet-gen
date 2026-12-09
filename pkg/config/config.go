@@ -180,9 +180,13 @@ type Config struct {
 
 	// LibName is the library name, taken from the file name.
 	LibName string `json:"-"`
-	// Dir is the directory containing the config file. Outputs and relative
-	// paths in the config are resolved against it.
+	// Dir is the directory containing the config file. Relative input paths
+	// in the config are resolved against it.
 	Dir string `json:"-"`
+	// OutDir is the library directory that target outputs are written
+	// under. Empty means Dir (a library file); a manifest entry sets it to
+	// its output.
+	OutDir string `json:"-"`
 }
 
 // TargetPrefix returns the definition prefix of t: its own, or the library's.
@@ -203,7 +207,11 @@ func (c *Config) TargetInclude(t *Target) string {
 
 // OutputDir returns the directory a target is written to.
 func (c *Config) OutputDir(t *Target) string {
-	return filepath.Join(c.Dir, t.Output)
+	base := c.OutDir
+	if base == "" {
+		base = c.Dir
+	}
+	return filepath.Join(base, t.Output)
 }
 
 // NameFromFile returns the library name of a single-library file, which must
@@ -322,65 +330,94 @@ func setGeneratorDefaults(g *TargetGenerator) {
 	}
 }
 
+// Problem is one validation problem: the JSON path of the field it concerns
+// (for example specs[0].helm.repo; empty for the whole config) and the
+// message, which names the field as libsonnet-gen has always reported it.
+type Problem struct {
+	Path string
+	Msg  string
+}
+
 // Validate checks the config for consistency and returns all problems found.
 func Validate(c *Config) error {
 	var errs error
-	add := func(format string, args ...any) {
-		errs = xerrors.Append(errs, xerrors.Messagef(format, args...))
+	for _, p := range Problems(c) {
+		errs = xerrors.Append(errs, xerrors.Message(p.Msg))
+	}
+	return errs
+}
+
+// Problems checks the config for consistency and returns every problem with
+// the JSON path of its field.
+func Problems(c *Config) []Problem {
+	var ps []Problem
+	add := func(path, format string, args ...any) {
+		ps = append(ps, Problem{Path: path, Msg: fmt.Sprintf(format, args...)})
 	}
 
 	switch c.Type {
 	case TypeKubernetes, TypeJSONSchema, TypeOpenAPI, TypeHelm:
 	default:
-		add("type %q is invalid, must be one of kubernetes, jsonschema, openapi, helm", c.Type)
+		add("type", "type %q is invalid, must be one of kubernetes, jsonschema, openapi, helm", c.Type)
 	}
-	validateFilters("", c.Type, c.Prefix, c.Include, add)
+	validateFilters("", "", c.Type, c.Prefix, c.Include, add)
 
 	if c.SpecGenerator != nil {
 		validateGenerator(c, add)
 	} else if len(c.Specs) == 0 {
-		add("either specs or specGenerator must be set")
+		add("", "either specs or specGenerator must be set")
 	}
 
 	outputs := map[string]int{}
 	for i, t := range c.Specs {
 		validateTarget(c.Type, i, t, add)
 		if t.Output == "" && len(c.Specs) > 1 {
-			add("specs[%d]: output may be empty only when there is a single target", i)
+			add(fmt.Sprintf("specs[%d].output", i), "specs[%d]: output may be empty only when there is a single target", i)
 		}
 		if prev, ok := outputs[t.Output]; ok && t.Output != "" {
-			add("specs[%d]: output %q is already used by specs[%d]", i, t.Output, prev)
+			add(fmt.Sprintf("specs[%d].output", i), "specs[%d]: output %q is already used by specs[%d]", i, t.Output, prev)
 		}
 		outputs[t.Output] = i
 	}
 
-	return errs
+	return ps
+}
+
+type addFunc func(path, format string, args ...any)
+
+// join returns the JSON path of field below base.
+func join(base, field string) string {
+	if base == "" {
+		return field
+	}
+	return base + "." + field
 }
 
 // validateFilters checks prefix (kubernetes only) and include (openapi only).
-func validateFilters(p, typ, prefix, include string, add func(string, ...any)) {
+// base is the JSON path of the object, msg the prefix of its messages.
+func validateFilters(base, msg, typ, prefix, include string, add addFunc) {
 	if prefix != "" {
 		if typ != TypeKubernetes {
-			add("%sprefix is only supported for kubernetes libraries (use include for openapi)", p)
+			add(join(base, "prefix"), "%sprefix is only supported for kubernetes libraries (use include for openapi)", msg)
 		} else if _, err := regexp.Compile(prefix); err != nil {
-			add("%sprefix is not a valid regular expression: %v", p, err)
+			add(join(base, "prefix"), "%sprefix is not a valid regular expression: %v", msg, err)
 		}
 	}
 	if include != "" {
 		if typ != TypeOpenAPI {
-			add("%sinclude is only supported for openapi libraries", p)
+			add(join(base, "include"), "%sinclude is only supported for openapi libraries", msg)
 		} else if _, err := regexp.Compile(include); err != nil {
-			add("%sinclude is not a valid regular expression: %v", p, err)
+			add(join(base, "include"), "%sinclude is not a valid regular expression: %v", msg, err)
 		}
 	}
 }
 
-func validateTarget(typ string, i int, t Target, add func(string, ...any)) {
+func validateTarget(typ string, i int, t Target, add addFunc) {
 	p := fmt.Sprintf("specs[%d]", i)
 	if t.Output != "" && (filepath.IsAbs(t.Output) || strings.Contains(filepath.ToSlash(filepath.Clean(t.Output)), "..")) {
-		add("%s: output %q must be a relative path inside the config file's directory", p, t.Output)
+		add(p+".output", "%s: output %q must be a relative path inside the config file's directory", p, t.Output)
 	}
-	validateFilters(p+": ", typ, t.Prefix, t.Include, add)
+	validateFilters(p, p+": ", typ, t.Prefix, t.Include, add)
 
 	set := map[string]bool{
 		"crds":    len(t.Crds) > 0,
@@ -401,87 +438,87 @@ func validateTarget(typ string, i int, t Target, add func(string, ...any)) {
 		}
 		present = append(present, k)
 		if !slices.Contains(allowed, k) {
-			add("%s: %q is not supported for type %q (expected one of %s)", p, k, typ, strings.Join(allowed, ", "))
+			add(p+"."+k, "%s: %q is not supported for type %q (expected one of %s)", p, k, typ, strings.Join(allowed, ", "))
 		}
 	}
 	if len(present) == 0 && len(allowed) > 0 {
-		add("%s: one of %s is required for type %q", p, strings.Join(allowed, ", "), typ)
+		add(p, "%s: one of %s is required for type %q", p, strings.Join(allowed, ", "), typ)
 	}
 	if len(present) > 1 {
-		add("%s: %s are mutually exclusive", p, strings.Join(present, " and "))
+		add(p, "%s: %s are mutually exclusive", p, strings.Join(present, " and "))
 	}
 	if t.Helm != nil {
-		validateHelm(p+".helm", *t.Helm, add)
+		validateHelm(p+".helm", t.Helm.Chart, t.Helm.Repo, t.Helm.SchemaMode, t.Helm.Auth, add)
 	}
 }
 
-func validateHelm(p string, h HelmChart, add func(string, ...any)) {
-	if h.Chart == "" {
-		add("%s: chart is required", p)
+func validateHelm(p, chart, repo, schemaMode string, auth *HelmAuth, add addFunc) {
+	if chart == "" {
+		add(p+".chart", "%s: chart is required", p)
 	}
-	if !validSchemaMode(h.SchemaMode) {
-		add("%s: schemaMode %q is invalid, must be one of auto, schema, infer, merge", p, h.SchemaMode)
+	if !validSchemaMode(schemaMode) {
+		add(p+".schemaMode", "%s: schemaMode %q is invalid, must be one of auto, schema, infer, merge", p, schemaMode)
 	}
-	if h.Repo != "" && strings.Contains(h.Repo, "://") {
-		if u, err := url.Parse(h.Repo); err != nil || (u.Scheme != "http" && u.Scheme != "https") {
-			add("%s: repo %q must be an http(s):// URL or the name of a repository added with `helm repo add` (for OCI, set chart to oci://<registry>/<path>/<name>)", p, h.Repo)
+	if repo != "" && strings.Contains(repo, "://") {
+		if u, err := url.Parse(repo); err != nil || (u.Scheme != "http" && u.Scheme != "https") {
+			add(p+".repo", "%s: repo %q must be an http(s):// URL or the name of a repository added with `helm repo add` (for OCI, set chart to oci://<registry>/<path>/<name>)", p, repo)
 		}
 	}
-	if a := h.Auth; a != nil {
+	if a := auth; a != nil {
 		if (a.UsernameEnv == "") != (a.PasswordEnv == "") {
-			add("%s.auth: usernameEnv and passwordEnv must be set together", p)
+			add(p+".auth", "%s.auth: usernameEnv and passwordEnv must be set together", p)
 		}
 		if (a.CertFile == "") != (a.KeyFile == "") {
-			add("%s.auth: certFile and keyFile must be set together", p)
+			add(p+".auth", "%s.auth: certFile and keyFile must be set together", p)
 		}
 	}
 }
 
-func validateGenerator(c *Config, add func(string, ...any)) {
+func validateGenerator(c *Config, add addFunc) {
 	g := c.SpecGenerator
 	p := "specGenerator"
 	if len(c.Specs) > 0 {
-		add("specs and specGenerator are mutually exclusive")
+		add("specs", "specs and specGenerator are mutually exclusive")
 	}
 	if g.VersionLimit != nil && len(g.Versions) > 0 {
-		add("%s: versionLimit and versions are mutually exclusive", p)
+		add(p+".versionLimit", "%s: versionLimit and versions are mutually exclusive", p)
 	}
 	if g.VersionLimit != nil && *g.VersionLimit < 1 {
-		add("%s: versionLimit must be at least 1", p)
+		add(p+".versionLimit", "%s: versionLimit must be at least 1", p)
 	}
 	if _, err := regexp.Compile(g.IncludeVersions); err != nil {
-		add("%s: includeVersions is not a valid regular expression: %v", p, err)
+		add(p+".includeVersions", "%s: includeVersions is not a valid regular expression: %v", p, err)
 	}
 
 	switch g.Type {
 	case GeneratorGitHub:
 		if c.Type != TypeKubernetes {
-			add("%s: type github is only supported for kubernetes libraries", p)
+			add(p+".type", "%s: type github is only supported for kubernetes libraries", p)
 		}
 		if g.Repo == "" {
-			add("%s: repo is required", p)
+			add(p+".repo", "%s: repo is required", p)
 		} else if _, _, err := ParseGitHubRepo(g.Repo); err != nil {
-			add("%s: %v", p, err)
+			add(p+".repo", "%s: %v", p, err)
 		}
 		if strings.Trim(g.CrdPath, "/") == "" {
-			add("%s: crdPath is required", p)
+			add(p+".crdPath", "%s: crdPath is required", p)
 		}
 		if c.Prefix == "" {
-			add("prefix is required with a github spec generator")
+			add("prefix", "prefix is required with a github spec generator")
 		}
 	case GeneratorHelm:
 		if c.Type != TypeHelm {
-			add("%s: type helm requires the library type to be helm", p)
+			add(p+".type", "%s: type helm requires the library type to be helm", p)
 		}
 		if g.Chart == "" {
-			add("%s: chart is required", p)
+			add(p+".chart", "%s: chart is required", p)
 		}
 		if g.Repo == "" && !strings.HasPrefix(g.Chart, "oci://") {
-			add("%s: repo is required unless chart is an oci:// reference", p)
+			add(p+".repo", "%s: repo is required unless chart is an oci:// reference", p)
 		}
-		validateHelm(p, HelmChart{Chart: g.Chart, Repo: g.Repo, SchemaMode: g.SchemaMode, Auth: g.Auth}, add)
+		validateHelm(p, g.Chart, g.Repo, g.SchemaMode, g.Auth, add)
 	default:
-		add("%s: type %q is invalid, must be github or helm", p, g.Type)
+		add(p+".type", "%s: type %q is invalid, must be github or helm", p, g.Type)
 	}
 }
 
