@@ -2,27 +2,27 @@
 
 ## Purpose
 
-`libsonnet-gen update` moves libraries to newer upstream versions: floating versions through the lock, and with `--bump` the versions pinned in the manifest.
+`libsonnet-gen update` moves the versions pinned in the manifest to newer upstream releases. Re-resolving floating versions (discovered versions, charts without a `version`) is `install --refresh`.
 
 ## ADDED Requirements
 
-### Requirement: Refresh floating versions
-`libsonnet-gen update [name...]` SHALL re-resolve the floating versions of the selected libraries, or of every library when no name is given: discovered spec-generator versions and Helm charts without a `version`. It SHALL regenerate them and rewrite their lock entries. Libraries not selected SHALL keep their pinned versions.
-
-#### Scenario: New chart release
-- **WHEN** `redis` has no `version`, the lock pins `20.1.0`, and `20.2.0` is released
-- **THEN** `libsonnet-gen update redis` generates `20.2.0` and the lock records it
-
-#### Scenario: Others untouched
-- **WHEN** `update redis` runs and `k8s` also has a newer discovered version
-- **THEN** `k8s` keeps its pinned versions
-
 ### Requirement: Bump pinned versions
-With `--bump`, `update` SHALL also rewrite versions pinned in the manifest (`helm.version` in shorthand entries or targets, and `specGenerator.versions`) to the newest version that matches `includeVersions` (default: stable releases), then regenerate. It SHALL report each change as `<name>: <old> -> <new>`.
+`libsonnet-gen update [name...]` SHALL rewrite the versions pinned in the manifest for the selected libraries, or every library when no name is given (`helm.version` in shorthand entries or targets, and `specGenerator.versions`), to the newest version that matches `includeVersions` (default: stable releases), then regenerate them. It SHALL report each change as `<name>: <old> -> <new>`.
 
 #### Scenario: Pinned chart
 - **WHEN** an entry pins `"version": "20.1.0"` and `20.2.0` is the newest stable release
-- **THEN** `update --bump` changes the manifest to `20.2.0`, regenerates, and reports `redis: 20.1.0 -> 20.2.0`
+- **THEN** `update redis` changes the manifest to `20.2.0`, regenerates, and reports `redis: 20.1.0 -> 20.2.0`
+
+#### Scenario: Others untouched
+- **WHEN** `update redis` runs and `k8s` also pins an older version
+- **THEN** `k8s` keeps its manifest values, lock entry and files
+
+### Requirement: Floating versions are install --refresh
+`update` SHALL NOT re-resolve floating versions. A library with nothing pinned in the manifest SHALL be reported as `nothing pinned; use install --refresh` and MUST NOT make the command fail.
+
+#### Scenario: Chart without a version
+- **WHEN** `redis` has no `version` and `update redis` runs
+- **THEN** the manifest and lock are unchanged and `redis` is reported with a hint to run `libsonnet-gen install --refresh redis`
 
 ### Requirement: Libraries that cannot be updated
 Libraries whose versions cannot be listed (static URLs, local files) SHALL be reported as not updatable and MUST NOT make the command fail.

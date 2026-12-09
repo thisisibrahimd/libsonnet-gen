@@ -21,7 +21,7 @@ This change adds commands that edit the manifest and report on it. It reuses tho
 **Non-Goals:**
 - Interactive prompts or wizards.
 - Version ranges (`^1.2`): the generator only supports exact versions or newest stable.
-- Editing `config.json` files.
+- Editing `<name>.libsonnet-gen.json` library files.
 
 ## Decisions
 
@@ -30,10 +30,10 @@ This change adds commands that edit the manifest and report on it. It reuses tho
 `encoding/json` decodes objects into maps and loses key order, so re-marshalling the manifest would reorder every entry and rewrite the file. Instead, `pkg/manifest` gets a small editor that works on byte offsets:
 
 - It scans the document with `json.Decoder.Token` and `InputOffset` to find the span of the `libraries` object, of each member, and of nested values.
-- Operations: insert a member at the end of `libraries`, delete a member (including its separator comma), and replace a value at a JSON path (for `update --bump`).
+- Operations: insert a member at the end of `libraries`, delete a member (including its separator comma), and replace a value at a JSON path (for `update`).
 - New text is marshalled with `json.MarshalIndent` using the indentation detected from the existing file (the first indented line; two spaces if none), and re-indented to the nesting depth.
 - After every edit the result is parsed with `manifest.Load`. If it fails to parse or validate, nothing is written.
-- The file is replaced with `writer.WriteFile` (atomic).
+- The file is replaced atomically: a temporary file in the same directory, then a rename.
 
 *Alternative:* re-marshal the whole manifest. Rejected: reorders keys and turns a one-line change into a whole-file diff. *Alternative:* a third-party JSON patch library (for example tidwall/sjson). Rejected: AGENTS.md prefers no new dependency, and the needed operations are small.
 
@@ -41,9 +41,9 @@ This change adds commands that edit the manifest and report on it. It reuses tho
 
 `pkg/manifest/infer.Entry(ctx, name, source, flags, client)` returns a manifest entry. It is a config-stage package: it may fetch one probe document but never calls a compiler or writes files. Order:
 
-1. `source` starts with `oci://`, or `--repo` is set: `helm`, `chart = source`.
+1. `source` starts with `oci://`: `helm`, `chart = source` (the full reference; `repo` stays empty). `--repo` is set: `helm`, `chart = source`, `repo` = the flag (http(s) or a `helm repo add` name; `oci://` is rejected as in library files).
 2. `source` is a local directory containing `Chart.yaml`, or a file ending in `.tgz`: `helm` with a local chart.
-3. `source` matches `config.ParseGitHubRepo`: `kubernetes` with a `github` spec generator. `--crd-path` is required. Without `--prefix`, inference lists the newest matching tag, reads its CRD files, and derives the prefix from their groups: one group `a.b.c` gives `^c\.b\.a\..*`; several give an alternation. With no CRDs found it fails and asks for `--crd-path`.
+3. `source` matches `config.ParseGitHubRepo`: `kubernetes` with a `github` spec generator. `--crd-path` is required. Without `--prefix`, inference lists the newest matching tag, reads its CRD files, and derives the library-level `prefix` from their groups: one group `a.b.c` gives `^c\.b\.a\..*`; several give an alternation. With no CRDs found it fails and asks for `--crd-path`.
 4. Any other URL or file: fetch it once through `fetch.Client` and probe:
    - a `swagger` or `openapi` field: `openapi`;
    - a YAML document with `kind: CustomResourceDefinition`: `kubernetes` with `crds: [source]`, prefix derived as above;
@@ -53,7 +53,7 @@ An unparseable probe fails with a message suggesting `--type`. `--type` skips in
 
 ### 3. Listing versions without generating
 
-`outdated`, `update --bump` and prefix inference need candidate versions but not CRD trees. `pkg/discovery` gets a list-only function per generator:
+`outdated`, `update` and prefix inference need candidate versions but not CRD trees. `pkg/discovery` gets a list-only function per generator:
 
 - GitHub: the existing tag walk filtered by `includeVersions`, without tree lookups or dedupe; returns tag names newest first in API order.
 - Helm: `helm.ListVersions` sorted by `chart.SortVersions` and filtered.
@@ -63,8 +63,7 @@ The newest candidate is the first element. For a Helm entry without a spec gener
 ### 4. remove and update reuse install
 
 - `remove` edits the manifest, then calls `install.Run` restricted to the removed names. Because they are absent from the manifest but present in the lock, `Plan` produces prune actions only. `--keep-files` skips `Run` and only deletes the lock entries.
-- `update` calls `install.Run` restricted to the selected names with refresh enabled for them, so floating versions are re-resolved and the lock entries rewritten. Other libraries keep their pins.
-- `update --bump` first rewrites pinned versions with the editor (decision 1), using the list-only discovery (decision 3), then runs the same install.
+- `update` rewrites the pinned versions of the selected libraries with the editor (decision 1), using the list-only discovery (decision 3), then calls `install.Run` restricted to those names. Other libraries keep their manifest values and pins. Floating versions are not touched: that is `install --refresh`, so each command has one meaning.
 
 So pruning, lock merging and failure isolation have one implementation.
 
@@ -78,7 +77,7 @@ So pruning, lock merging and failure isolation have one implementation.
 
 ### 6. CLI layout
 
-`cmd/libsonnet-gen/add.go`, `remove.go`, `update.go`, `outdated.go`. All take `--manifest` and use `manifest.Find` like `install`. `add` and `update` accept the Helm authentication flags.
+`cmd/libsonnet-gen/add.go`, `remove.go`, `update.go`, `outdated.go`. All take `--manifest` and use `manifest.Find` like `install`. `add` reuses the type flags of `generate <type>` (`cmd/libsonnet-gen/typeflags.go`), so a flag has the same name, meaning and entry key in both, and takes `-o/--output` for the entry's `output`. `add` and `update` accept the Helm authentication flags.
 
 ## Risks / Trade-offs
 

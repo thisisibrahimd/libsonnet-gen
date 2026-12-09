@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/thisisibrahimd/libsonnet-gen/main/schema/libsonnet-gen.schema.json",
   "title": "libsonnet-gen manifest",
-  "description": "libsonnet-gen.json (or .libsonnet-gen.json): the Jsonnet libraries a project generates and where each one is written. Run `libsonnet-gen install` to generate them. Rules that span several libraries (paths must not overlap) are checked by libsonnet-gen, not by this schema.",
+  "description": "libsonnet-gen.json: the Jsonnet libraries a project generates and where each one is written. Run `libsonnet-gen install` to generate them. Each entry has the shape of a <name>.libsonnet-gen.json file plus `output`. Rules that span several libraries (outputs must not overlap) are checked by libsonnet-gen, not by this schema.",
   "type": "object",
   "properties": {
     "$schema": {
@@ -10,7 +10,7 @@
       "type": "string"
     },
     "libraries": {
-      "description": "Libraries by name. The name is the default libName and is what `libsonnet-gen install <name>` selects.",
+      "description": "Libraries by name. The name is the library's name and is what `libsonnet-gen install <name>` selects.",
       "type": "object",
       "propertyNames": {
         "$ref": "#/$defs/libraryName"
@@ -26,36 +26,42 @@
     {
       "libraries": {
         "k8s": {
-          "path": "lib/k8s",
+          "output": "lib/k8s",
+          "prefix": "^io\\.k8s\\.(api|(kube-aggregator|apimachinery)\\.pkg\\.apis)\\..*",
+          "patchDir": "jsonnet/patches/k8s",
           "specs": [
             {
               "output": "1.35",
-              "openapi": "https://raw.githubusercontent.com/kubernetes/kubernetes/v1.35.0/api/openapi-spec/swagger.json",
-              "prefix": "^io\\.k8s\\.(api|(kube-aggregator|apimachinery)\\.pkg\\.apis)\\..*"
+              "openapi": "https://raw.githubusercontent.com/kubernetes/kubernetes/v1.35.0/api/openapi-spec/swagger.json"
             }
           ]
         },
         "cert-manager": {
-          "path": "lib/cert-manager",
+          "output": "lib/cert-manager",
+          "prefix": "^io\\.cert-manager\\..*",
           "specGenerator": {
             "type": "github",
             "repo": "https://github.com/cert-manager/cert-manager",
             "crdPath": "deploy/crds",
-            "prefix": "^io\\.cert-manager\\..*",
             "versionLimit": 3
           }
         },
         "redis": {
-          "path": "lib/redis",
+          "output": "lib/redis",
           "type": "helm",
           "helm": {
-            "chart": "redis",
-            "repo": "oci://registry-1.docker.io/bitnamicharts",
+            "chart": "oci://registry-1.docker.io/bitnamicharts/redis",
             "version": "20.1.0"
           }
         },
+        "petstore": {
+          "output": "lib/petstore",
+          "type": "openapi",
+          "include": "^(Pet|Order)$",
+          "openapi": "https://petstore3.swagger.io/api/v3/openapi.json"
+        },
         "golangci": {
-          "path": "lib/golangci",
+          "output": "lib/golangci",
           "type": "jsonschema",
           "schema": "https://golangci-lint.run/jsonschema/golangci.jsonschema.json"
         }
@@ -69,7 +75,7 @@
       "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
     },
     "relativePath": {
-      "description": "A path relative to the project root (the manifest's directory), using '/' separators. It must stay inside the project.",
+      "description": "A path relative to the project root (the manifest's directory), using '/' separators. It must stay inside the project: no '..' segments and no absolute paths.",
       "type": "string",
       "minLength": 1,
       "not": {
@@ -103,43 +109,53 @@
       "enum": ["kubernetes", "jsonschema", "openapi", "helm"],
       "default": "kubernetes"
     },
+    "prefix": {
+      "description": "kubernetes only: regex selecting definition names. Set on the library; a spec may override it.",
+      "$ref": "#/$defs/regex"
+    },
+    "include": {
+      "description": "openapi only: regex selecting schema names. Set on the library; a spec may override it.",
+      "$ref": "#/$defs/regex"
+    },
     "library": {
-      "description": "One library. Declare its versions with `specs`, discover them with `specGenerator`, or give one version's source fields directly (shorthand) to generate it straight into `path`.",
+      "description": "One library: a <name>.libsonnet-gen.json body plus `output`. Declare its versions with `specs`, discover them with `specGenerator`, or give one version's source field directly (shorthand) to generate it straight into `output`.",
       "type": "object",
       "properties": {
-        "path": {
-          "description": "Directory the library is generated into, relative to the project root. Created if missing. Must not be the project root and must not overlap another library's path.",
+        "output": {
+          "description": "Directory the library is generated into, relative to the project root. Created if missing. Must stay inside the project, must not be the project root and must not overlap another library's output.",
           "allOf": [
             { "$ref": "#/$defs/relativePath" },
             { "not": { "pattern": "^\\.?/?$" } }
           ]
-        },
-        "libName": {
-          "description": "Name of the library in its generated docs and main.libsonnet. Defaults to the library's key in `libraries`.",
-          "type": "string",
-          "minLength": 1
         },
         "type": { "$ref": "#/$defs/libraryType" },
         "description": {
           "description": "Description of the library, used in its generated docs.",
           "type": "string"
         },
+        "prefix": { "$ref": "#/$defs/prefix" },
+        "include": { "$ref": "#/$defs/include" },
+        "patchDir": {
+          "description": "Directory of .libsonnet patches merged into every version's main.libsonnet.",
+          "$ref": "#/$defs/relativePath"
+        },
+        "extensionDir": {
+          "description": "Directory of .libsonnet extensions copied into every version's extensions/ (not applied automatically).",
+          "$ref": "#/$defs/relativePath"
+        },
         "specs": {
-          "description": "Versions of the library, each generated into `path/<output>`.",
+          "description": "Versions of the library, each generated into `output/<spec output>`. A single spec may omit its output and is then generated straight into `output`.",
           "type": "array",
           "minItems": 1,
           "items": { "$ref": "#/$defs/spec" }
         },
         "specGenerator": { "$ref": "#/$defs/specGenerator" },
-        "crds": { "$ref": "#/$defs/target/properties/crds" },
-        "openapi": { "$ref": "#/$defs/target/properties/openapi" },
-        "prefix": { "$ref": "#/$defs/target/properties/prefix" },
-        "schema": { "$ref": "#/$defs/target/properties/schema" },
-        "helm": { "$ref": "#/$defs/target/properties/helm" },
-        "patchDir": { "$ref": "#/$defs/target/properties/patchDir" },
-        "extensionDir": { "$ref": "#/$defs/target/properties/extensionDir" }
+        "crds": { "$ref": "#/$defs/source/properties/crds" },
+        "openapi": { "$ref": "#/$defs/source/properties/openapi" },
+        "schema": { "$ref": "#/$defs/source/properties/schema" },
+        "helm": { "$ref": "#/$defs/source/properties/helm" }
       },
-      "required": ["path"],
+      "required": ["output"],
       "additionalProperties": false,
       "anyOf": [
         { "required": ["specs"] },
@@ -159,11 +175,8 @@
                 { "required": ["specGenerator"] },
                 { "required": ["crds"] },
                 { "required": ["openapi"] },
-                { "required": ["prefix"] },
                 { "required": ["schema"] },
-                { "required": ["helm"] },
-                { "required": ["patchDir"] },
-                { "required": ["extensionDir"] }
+                { "required": ["helm"] }
               ]
             }
           }
@@ -175,17 +188,19 @@
               "anyOf": [
                 { "required": ["crds"] },
                 { "required": ["openapi"] },
-                { "required": ["prefix"] },
                 { "required": ["schema"] },
-                { "required": ["helm"] },
-                { "required": ["patchDir"] },
-                { "required": ["extensionDir"] }
+                { "required": ["helm"] }
               ]
             }
           }
         },
         {
-          "description": "kubernetes (the default type): CRDs or OpenAPI documents; specGenerator type github.",
+          "description": "Several specs: each needs its own output.",
+          "if": { "properties": { "specs": { "minItems": 2 } }, "required": ["specs"] },
+          "then": { "properties": { "specs": { "items": { "required": ["output"] } } } }
+        },
+        {
+          "description": "kubernetes (the default type): CRDs or OpenAPI documents, prefix; specGenerator type github, which needs the library prefix.",
           "if": {
             "properties": { "type": { "const": "kubernetes" } }
           },
@@ -194,7 +209,9 @@
             "properties": {
               "specs": { "items": { "$ref": "#/$defs/sourcesFor/kubernetes" } },
               "specGenerator": { "properties": { "type": { "const": "github" } } }
-            }
+            },
+            "if": { "required": ["specGenerator"] },
+            "then": { "required": ["prefix"] }
           }
         },
         {
@@ -239,12 +256,13 @@
       ]
     },
     "sourcesFor": {
-      "description": "Which source fields a target may use, by library type. Applied to each spec and to the shorthand fields of a library. When none of the fields is present the rule is vacuous (a library then uses specs or specGenerator).",
+      "description": "Which source and filter fields a library or spec may use, by library type. When none of the fields is present the rule is vacuous.",
       "kubernetes": {
         "not": {
           "anyOf": [
             { "required": ["schema"] },
             { "required": ["helm"] },
+            { "required": ["include"] },
             { "required": ["crds", "openapi"] }
           ]
         }
@@ -254,7 +272,8 @@
           "anyOf": [
             { "required": ["crds"] },
             { "required": ["schema"] },
-            { "required": ["helm"] }
+            { "required": ["helm"] },
+            { "required": ["prefix"] }
           ]
         }
       },
@@ -263,8 +282,9 @@
           "anyOf": [
             { "required": ["crds"] },
             { "required": ["openapi"] },
+            { "required": ["helm"] },
             { "required": ["prefix"] },
-            { "required": ["helm"] }
+            { "required": ["include"] }
           ]
         }
       },
@@ -273,13 +293,14 @@
           "anyOf": [
             { "required": ["crds"] },
             { "required": ["openapi"] },
+            { "required": ["schema"] },
             { "required": ["prefix"] },
-            { "required": ["schema"] }
+            { "required": ["include"] }
           ]
         }
       }
     },
-    "target": {
+    "source": {
       "description": "Source fields of one library version.",
       "type": "object",
       "properties": {
@@ -293,43 +314,29 @@
           "description": "kubernetes, openapi: one or more OpenAPI 2.0/3.0/3.1 documents, JSON or YAML (URLs or paths).",
           "$ref": "#/$defs/stringList"
         },
-        "prefix": {
-          "description": "kubernetes: regex selecting definitions; openapi: regex selecting schema names.",
-          "$ref": "#/$defs/regex"
-        },
         "schema": {
           "description": "jsonschema: the JSON Schema (URL or path), JSON or YAML.",
           "type": "string",
           "minLength": 1
         },
-        "helm": { "$ref": "#/$defs/helmChart" },
-        "patchDir": {
-          "description": "Directory of custom patches merged into main.libsonnet.",
-          "$ref": "#/$defs/relativePath"
-        },
-        "extensionDir": {
-          "description": "Directory of extensions copied into extensions/ (not applied automatically).",
-          "$ref": "#/$defs/relativePath"
-        }
+        "helm": { "$ref": "#/$defs/helmChart" }
       }
     },
     "spec": {
-      "description": "One version of a library, generated into `path/<output>`.",
+      "description": "One version of a library, generated into `output/<spec output>`.",
       "type": "object",
       "properties": {
         "output": {
-          "description": "Sub directory of the library's path for this version, usually the version itself.",
+          "description": "Sub directory of the library's output for this version, usually the version itself. May be omitted when the library has a single spec.",
           "$ref": "#/$defs/relativePath"
         },
-        "crds": { "$ref": "#/$defs/target/properties/crds" },
-        "openapi": { "$ref": "#/$defs/target/properties/openapi" },
-        "prefix": { "$ref": "#/$defs/target/properties/prefix" },
-        "schema": { "$ref": "#/$defs/target/properties/schema" },
-        "helm": { "$ref": "#/$defs/target/properties/helm" },
-        "patchDir": { "$ref": "#/$defs/target/properties/patchDir" },
-        "extensionDir": { "$ref": "#/$defs/target/properties/extensionDir" }
+        "crds": { "$ref": "#/$defs/source/properties/crds" },
+        "openapi": { "$ref": "#/$defs/source/properties/openapi" },
+        "schema": { "$ref": "#/$defs/source/properties/schema" },
+        "helm": { "$ref": "#/$defs/source/properties/helm" },
+        "prefix": { "$ref": "#/$defs/prefix" },
+        "include": { "$ref": "#/$defs/include" }
       },
-      "required": ["output"],
       "additionalProperties": false,
       "anyOf": [
         { "required": ["crds"] },
@@ -337,6 +344,17 @@
         { "required": ["schema"] },
         { "required": ["helm"] }
       ]
+    },
+    "helmRepo": {
+      "description": "http(s):// chart repository, or the name of a repository added with `helm repo add`. OCI charts are written as chart: oci://<registry>/<path>/<name> instead.",
+      "type": "string",
+      "minLength": 1,
+      "not": {
+        "allOf": [
+          { "pattern": "://" },
+          { "not": { "pattern": "^https?://" } }
+        ]
+      }
     },
     "helmChart": {
       "description": "helm: the chart whose values get helpers.",
@@ -347,17 +365,7 @@
           "type": "string",
           "minLength": 1
         },
-        "repo": {
-          "description": "http(s):// chart repository, oci:// registry namespace, or the name of a repository added with `helm repo add`.",
-          "type": "string",
-          "minLength": 1,
-          "not": {
-            "allOf": [
-              { "pattern": "://" },
-              { "not": { "pattern": "^(https?|oci)://" } }
-            ]
-          }
-        },
+        "repo": { "$ref": "#/$defs/helmRepo" },
         "version": {
           "description": "Chart version. Empty: the newest stable version (pinned in libsonnet-gen.lock).",
           "type": "string"
@@ -403,12 +411,12 @@
       "additionalProperties": false
     },
     "specGenerator": {
-      "description": "Discovers versions automatically: github (CRDs from a GitHub repository's tags, kubernetes libraries) or helm (chart versions, helm libraries). Discovered versions are pinned in libsonnet-gen.lock until `install --refresh`.",
+      "description": "Discovers versions automatically: github (CRDs from a GitHub repository's tags, kubernetes libraries; uses the library prefix) or helm (chart versions, helm libraries). The library's patchDir and extensionDir apply to every discovered version. Discovered versions are pinned in libsonnet-gen.lock until `install --refresh`.",
       "type": "object",
       "properties": {
         "type": { "enum": ["github", "helm"] },
         "repo": {
-          "description": "github: repository URL (https://github.com/<owner>/<repo>); helm: chart repository URL or oci:// namespace.",
+          "description": "github: repository URL (https://github.com/<owner>/<repo>); helm: chart repository URL or name (never oci://).",
           "type": "string",
           "minLength": 1
         },
@@ -417,7 +425,6 @@
           "type": "string",
           "pattern": "[^/]"
         },
-        "prefix": { "$ref": "#/$defs/regex" },
         "dedupeCrds": {
           "description": "github: skip versions whose CRDs are identical to the previous version's.",
           "type": "boolean",
@@ -449,9 +456,7 @@
         "versionPrefix": {
           "description": "github: prefix stripped from tags to get the version. Default \"v\".",
           "type": "string"
-        },
-        "patchDir": { "$ref": "#/$defs/target/properties/patchDir" },
-        "extensionDir": { "$ref": "#/$defs/target/properties/extensionDir" }
+        }
       },
       "required": ["type"],
       "additionalProperties": false,
@@ -460,7 +465,7 @@
         {
           "if": { "properties": { "type": { "const": "github" } } },
           "then": {
-            "required": ["repo", "crdPath", "prefix"],
+            "required": ["repo", "crdPath"],
             "properties": { "repo": { "pattern": "^https://github\\.com/[^/]+/[^/]+?(\\.git)?/?$" } },
             "not": {
               "anyOf": [
@@ -475,6 +480,7 @@
           "if": { "properties": { "type": { "const": "helm" } } },
           "then": {
             "required": ["chart"],
+            "properties": { "repo": { "$ref": "#/$defs/helmRepo" } },
             "anyOf": [
               { "required": ["repo"] },
               { "properties": { "chart": { "pattern": "^oci://" } } }
@@ -482,7 +488,6 @@
             "not": {
               "anyOf": [
                 { "required": ["crdPath"] },
-                { "required": ["prefix"] },
                 { "required": ["dedupeCrds"] },
                 { "required": ["versionPrefix"] }
               ]

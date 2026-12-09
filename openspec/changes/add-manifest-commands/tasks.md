@@ -4,7 +4,7 @@ Prerequisite: `add-library-manifest` is implemented (`pkg/manifest`, `pkg/lock`,
 
 ## 1. Manifest editor
 
-- [ ] 1.1 Add the format-preserving editor to `pkg/manifest` (insert member, delete member, replace value at a JSON path, indentation detection), with a post-edit `Load` check and an atomic write through `writer.WriteFile`. Verify with golden tests over two-space, tab, compact single-line and CRLF manifests, covering every scenario in `specs/manifest-editing/spec.md`.
+- [ ] 1.1 Add the format-preserving editor to `pkg/manifest` (insert member, delete member, replace value at a JSON path, indentation detection), with a post-edit `Load` check and an atomic write (temporary file and rename). Verify with golden tests over two-space, tab, compact single-line and CRLF manifests, covering every scenario in `specs/manifest-editing/spec.md`.
 
 ## 2. Source inference
 
@@ -17,7 +17,7 @@ Prerequisite: `add-library-manifest` is implemented (`pkg/manifest`, `pkg/lock`,
 
 ## 4. add command
 
-- [ ] 4.1 Add `cmd/libsonnet-gen/add.go`: `--manifest`, `--type`, `--path`, entry flags, Helm auth flags, `--no-install`, `--dry-run`; validate, edit, then `install` the new library. Verify with CLI tests for every scenario in `specs/manifest-add/spec.md`.
+- [ ] 4.1 Add `cmd/libsonnet-gen/add.go`: `--manifest`, `--type`, `-o/--output`, the `generate <type>` flags from `typeflags.go`, `--crd-path`, `--username-env`/`--password-env`, Helm auth flags, `--no-install`, `--dry-run`; validate, edit, then `install` the new library. Verify with CLI tests for every scenario in `specs/manifest-add/spec.md`.
 
 ## 5. remove command
 
@@ -29,8 +29,7 @@ Prerequisite: `add-library-manifest` is implemented (`pkg/manifest`, `pkg/lock`,
 
 ## 7. update command
 
-- [ ] 7.1 Add per-library refresh to `install.Run`, and `cmd/libsonnet-gen/update.go`. Verify with tests for the refresh scenarios in `specs/manifest-update/spec.md`.
-- [ ] 7.2 Add `--bump` using the editor and list-only discovery, with `<name>: <old> -> <new>` reporting. Verify with tests for the bump, not-updatable and failure-isolation scenarios.
+- [ ] 7.1 Add `cmd/libsonnet-gen/update.go`: rewrite pinned versions with the editor and list-only discovery, report `<name>: <old> -> <new>`, then install the changed libraries. Verify with tests for the bump, nothing-pinned, not-updatable and failure-isolation scenarios in `specs/manifest-update/spec.md`.
 
 ## 8. Docs and release notes
 
