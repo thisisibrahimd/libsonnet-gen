@@ -91,6 +91,9 @@ func Fetch(ctx context.Context, src Source, opts credentials.Options) ([]byte, e
 		if err != nil {
 			return nil, xerrors.Newf("chart %q: %w (to use a chart repository set the repo)", src.Chart, err)
 		}
+		if err := fetch.Record(ctx, src.Chart, data); err != nil {
+			return nil, err
+		}
 		return data, nil
 	}
 }

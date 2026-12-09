@@ -21,6 +21,9 @@ func Load(ctx context.Context, loader Loader, uri string) (Definitions, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := fetch.Record(ctx, uri, data); err != nil {
+		return nil, err
+	}
 	defs, err := loader.Load(data)
 	if err != nil {
 		return nil, xerrors.Newf("%s: %w", fetch.Redact(uri), err)

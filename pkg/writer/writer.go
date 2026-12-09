@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/mdobak/go-xerrors"
 
@@ -56,6 +57,37 @@ func formatAll(files map[string]string) (map[string]string, error) {
 		out[p] = s
 	}
 	return out, nil
+}
+
+// Remove deletes the given entries of dir, then removes dir and its parents
+// while they are empty, stopping at stopAt, which is never removed and must
+// contain dir. It reports whether dir itself is gone; a directory that still
+// holds other files is kept.
+func Remove(dir, stopAt string, entries []string) (bool, error) {
+	dir, stop := filepath.Clean(dir), filepath.Clean(stopAt)
+	if !strings.HasPrefix(dir, stop+string(filepath.Separator)) {
+		return false, xerrors.Newf("%s is not inside %s", dir, stop)
+	}
+	for _, e := range entries {
+		if err := os.RemoveAll(filepath.Join(dir, e)); err != nil {
+			return false, xerrors.Newf("remove %s: %w", e, err)
+		}
+	}
+	for d := dir; d != stop; d = filepath.Dir(d) {
+		left, err := os.ReadDir(d)
+		switch {
+		case os.IsNotExist(err):
+			continue
+		case err != nil:
+			return false, err
+		case len(left) > 0:
+			return d != dir, nil
+		}
+		if err := os.Remove(d); err != nil {
+			return false, xerrors.Newf("remove %s: %w", d, err)
+		}
+	}
+	return true, nil
 }
 
 // clean creates dir and removes the given entries from it.

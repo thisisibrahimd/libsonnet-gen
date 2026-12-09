@@ -23,6 +23,7 @@ make release/notes PRERELEASE=alpha.1  # write .changes/<version>.md, then commi
   - `kubernetes (--crds F... | --openapi F...) [--prefix re]`, `jsonschema --schema S`, `openapi --openapi S... [--include re]`
   - `helm --chart <name|oci://...|.tgz|dir> [--repo url|name] [--version v] [--schema-mode auto|schema|infer|merge]` (+ helm auth flags)
 - `libsonnet-gen init` writes an empty `libsonnet-gen.json` (never overwrites); `libsonnet-gen validate [--manifest F]` checks it offline and read-only.
+- `libsonnet-gen install [name...] [--manifest F] [--jobs N] [--refresh] [--check | --frozen] [--force]` generates every manifest library and keeps `libsonnet-gen.lock` in sync.
 - Nothing is written to stdout.
 - `--debug`, `--log-format json`; logs go to stderr.
 - `generate --config` is required and must name `<name>.libsonnet-gen.json`; the file name is the library name. `output` and relative paths are relative to the config file's directory, not cwd.
@@ -37,7 +38,9 @@ Packages are organized by stage; dependencies only point forward.
 | CLI | `cmd/libsonnet-gen/` | flags and I/O only; one file per subcommand |
 | config | `pkg/config/` | library file types, naming, defaults, validation (`Problems` carries JSON paths) |
 | config | `pkg/manifest/` | `libsonnet-gen.json`: find, parse entries into `config.Config` (inputs from the root, `OutDir` = root/output), cross-library rules, local-reference checks; schema in `schema/libsonnet-gen.schema.json` |
-| orchestration | `pkg/pipeline/` | runs the steps of each library type (`steps` table) |
+| orchestration | `pkg/pipeline/` | runs the steps of each library type (`steps` table); `Build` generates without writing |
+| orchestration | `pkg/install/` | `Plan` (manifest vs lock vs disk, no network) and `Run` (worker pool, pinning, prune, lock merge) |
+| config | `pkg/lock/` | `libsonnet-gen.lock`: format, deterministic atomic writes, tree digests |
 | discovery | `pkg/discovery/` | versions from GitHub tags (CRDs) or Helm chart versions |
 | source | `pkg/source/fetch/` | HTTP/file client: timeouts, retries, size limit, GITHUB_TOKEN only to GitHub hosts, `Redact` |
 | source | `pkg/source/helm/` | picks the chart source (repo, OCI, archive, dir); subpackages `chart` (model, archives, subcharts, version selection), `repo` (index.yaml), `registry` (OCI client), `credentials` (Helm CLI logins, credential helpers, TLS), `helmtest` (test helpers) |
@@ -85,6 +88,7 @@ For each field, the generator creates:
 - A package has one stage/job; schema packages return compiled schemas and never call a compiler, compilers never fetch.
 - Field names that aren't identifiers need bracket notation: use `builder.FieldAccess`/`QuoteString`, never string concatenation.
 - No test may need the network; use `httptest` servers.
+- Every place that reads a source document (CRD, schema, OpenAPI document, chart archive, OCI chart layer) calls `fetch.Record(ctx, location, body)`; `install` records the digests in the lock and `--frozen` rejects changes through it. Index, tag and token requests are not recorded.
 - Errors: create and wrap with `github.com/mdobak/go-xerrors` (`xerrors.New`, `xerrors.Newf("...: %w", err)`), which records a stack trace; use `xerrors.Message(f)` for errors that need none (validation messages, sentinels) and `xerrors.Append` for multi-errors. `errors.Is`/`errors.As` stay stdlib. Don't use `fmt.Errorf`/`errors.New`/`errors.Join`.
 - Logging: `log/slog` only, always to stderr. `cmd.SetupLogging` installs a charmbracelet/log handler (text) or slog JSON. Log errors as `slog.Any("error", err)`: multi-errors are listed one per line, and stack traces (this module's frames) are printed with `--debug` in text and always in JSON.
 - Collections: `samber/lo` for slice transforms (`lo.Map`, `lo.Filter`, `lo.Without`, `lo.Keys`); `slices.Sorted(maps.Keys(m))` for sorted map keys.

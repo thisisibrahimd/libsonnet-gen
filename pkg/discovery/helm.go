@@ -38,6 +38,9 @@ func NewHelm(cfg config.TargetGenerator, list VersionLister) (*Helm, error) {
 // the newest VersionLimit versions matching IncludeVersions.
 func (g *Helm) Targets(ctx context.Context) ([]config.Target, error) {
 	versions := g.cfg.Versions
+	if len(g.cfg.Pinned) > 0 {
+		versions = lo.Map(g.cfg.Pinned, func(p config.Pin, _ int) string { return p.Version })
+	}
 	if len(versions) == 0 {
 		var err error
 		if versions, err = g.discover(ctx); err != nil {
@@ -55,6 +58,7 @@ func (g *Helm) Targets(ctx context.Context) ([]config.Target, error) {
 				SchemaMode: g.cfg.SchemaMode,
 				Auth:       g.cfg.Auth,
 			},
+			Pin: config.Pin{Version: v},
 		}
 	})
 	return targets, nil

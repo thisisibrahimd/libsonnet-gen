@@ -299,6 +299,40 @@ and `msg`:
 - run: libsonnet-gen --log-format json validate
 ```
 
+### install and libsonnet-gen.lock
+
+```bash
+libsonnet-gen install                 # generate every library; skip the ones in sync
+libsonnet-gen install podinfo         # only some libraries (nothing is pruned)
+libsonnet-gen install --refresh       # re-resolve discovered versions and charts without a version
+libsonnet-gen install --check         # CI: fail if anything is out of sync; fetches and writes nothing
+libsonnet-gen install --frozen        # CI: install exactly what the lock records
+```
+
+`install` writes each library into its `output` (directories are created)
+and records it in `libsonnet-gen.lock`, next to the manifest; commit both.
+For each library the lock holds a digest of its entry and local inputs and,
+per version, the discovered tag (and git ref) or resolved chart version, the
+sha256 of every source read, and a digest of the generated files. It is
+sorted and machine independent, and never holds credentials.
+
+- A library is **skipped**, without network access, when its entry, local
+  inputs (CRD and schema files, local charts, patch and extension
+  directories), the libsonnet-gen version and its generated files on disk
+  all match the lock. Files you add next to generated ones never count.
+- Discovered versions and charts without a `version` stay **pinned** to what
+  the lock records until `--refresh`.
+- Libraries and versions removed from the manifest are **pruned**: their
+  generated entries (`main.libsonnet`, `gen.libsonnet`, `_gen/`, `_custom/`,
+  `extensions/`) are deleted and empty directories removed; other files stay.
+- `install` refuses to overwrite generated files in a directory the lock does
+  not record; `--force` adopts it.
+- `--frozen` fails when the manifest and lock disagree, or when a source's
+  content changed upstream, and never writes the lock.
+- Libraries are installed in parallel (`--jobs`, default 4) with the same
+  result for any value. A failing library keeps its files and lock entry;
+  the others still install. Ctrl-C never leaves a library half-written.
+
 ## Helm charts
 
 ### Chart sources

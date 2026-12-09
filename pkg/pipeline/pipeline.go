@@ -117,16 +117,23 @@ func checkVersions(targets []config.Target, versions []string) error {
 
 // Target generates a single target of cfg into <config dir>/<output>.
 func Target(ctx context.Context, cfg *config.Config, t *config.Target, opts Options) error {
-	generated, err := Files(ctx, cfg, t, opts)
-	if err != nil {
-		return err
-	}
-	files, err := library.Assemble(generated,
-		fetch.ResolvePath(cfg.Dir, cfg.PatchDir), fetch.ResolvePath(cfg.Dir, cfg.ExtensionDir))
+	files, err := Build(ctx, cfg, t, opts)
 	if err != nil {
 		return err
 	}
 	return writer.WriteDir(cfg.OutputDir(t), files, library.Entries())
+}
+
+// Build generates every file of a target, patches and extensions included,
+// without writing anything. A Helm target's Pin records the chart version
+// it resolved.
+func Build(ctx context.Context, cfg *config.Config, t *config.Target, opts Options) (library.Files, error) {
+	generated, err := Files(ctx, cfg, t, opts)
+	if err != nil {
+		return nil, err
+	}
+	return library.Assemble(generated,
+		fetch.ResolvePath(cfg.Dir, cfg.PatchDir), fetch.ResolvePath(cfg.Dir, cfg.ExtensionDir))
 }
 
 // step generates the files of one target of a library type.
