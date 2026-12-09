@@ -1,3 +1,0 @@
-kind: Added
-body: '`install` generates every library of `libsonnet-gen.json` and keeps `libsonnet-gen.lock` in sync: up-to-date libraries are skipped without network access, discovered versions and unversioned charts stay pinned until `--refresh`, removed libraries and versions are pruned, and `--check`/`--frozen` keep CI honest. `--jobs` installs in parallel with identical results.'
-time: 2026-12-09T09:39:38.946717-05:00

@@ -1,3 +1,0 @@
-kind: Changed
-body: Logs are now colored, human-readable text on stderr (`--log-format json` for machines). Errors list every failed version, and `--debug` adds stack traces.
-time: 2026-12-08T12:49:03.417523-05:00

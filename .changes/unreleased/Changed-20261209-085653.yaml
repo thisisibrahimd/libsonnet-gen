@@ -1,3 +1,0 @@
-kind: Changed
-body: A single-library config is named `<name>.libsonnet-gen.json` and the library name comes from the file name. `generate --config` is required. Outputs are relative to the config file; a single target may omit `output` and is written into the config directory.
-time: 2026-12-09T08:56:53.493676-05:00

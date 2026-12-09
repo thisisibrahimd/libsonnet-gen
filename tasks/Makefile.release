@@ -19,7 +19,11 @@ changelog/new:
 
 ## Show the release notes the next release would get
 changelog/preview:
-	$(CHANGIE_BATCH) --dry-run
+	@if [ "$(VERSION)" = auto ] && [ -z "$(wildcard .changes/unreleased/*.yaml)" ]; then \
+		echo "No unreleased changes to preview."; \
+	else \
+		$(CHANGIE_BATCH) --dry-run; \
+	fi
 
 ## Fail if this branch adds no change note compared with $(BASE)
 changelog/check:
