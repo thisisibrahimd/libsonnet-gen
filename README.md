@@ -7,11 +7,15 @@ Code generator for Jsonnet libraries.
 
 | Input | Formats | Command / config `type` | Output |
 |---|---|---|---|
-| Kubernetes API (core + aggregated) | OpenAPI v2 (Swagger) and v3 (`/openapi/v3`), JSON or YAML | `generate`, `"type": "kubernetes"` | multi-file: `<group>/<version>/<kind>` with `new()` constructors and docsonnet |
-| CustomResourceDefinitions | `apiextensions.k8s.io/v1` and `v1beta1`, multi-document YAML, `kind: List` | `generate`, `"type": "kubernetes"` | multi-file, as above |
-| JSON Schema | draft 4, 6, 7, 2019-09, 2020-12, JSON or YAML, local and remote `$ref` | `jsonschema`, `"type": "jsonschema"` | single file |
-| OpenAPI (any API) | Swagger 2.0, OpenAPI 3.0 and 3.1, JSON or YAML | `openapi`, `"type": "openapi"` | single file, one entry per schema |
-| Helm chart values | `values.schema.json` and/or `values.yaml`; charts from repositories, OCI registries, archives and directories | `helm`, `"type": "helm"` | single file |
+| Kubernetes API (core + aggregated) | OpenAPI v2 (Swagger) and v3 (`/openapi/v3`), JSON or YAML | `generate kubernetes`, `"type": "kubernetes"` | `_gen/<group>/<version>/<kind>` with `new()` constructors and docsonnet |
+| CustomResourceDefinitions | `apiextensions.k8s.io/v1` and `v1beta1`, multi-document YAML, `kind: List` | `generate kubernetes`, `"type": "kubernetes"` | as above |
+| JSON Schema | draft 4, 6, 7, 2019-09, 2020-12, JSON or YAML, local and remote `$ref` | `generate jsonschema`, `"type": "jsonschema"` | helpers in `gen.libsonnet` |
+| OpenAPI (any API) | Swagger 2.0, OpenAPI 3.0 and 3.1, JSON or YAML | `generate openapi`, `"type": "openapi"` | one entry per schema in `gen.libsonnet` |
+| Helm chart values | `values.schema.json` and/or `values.yaml`; charts from repositories, OCI registries, archives and directories | `generate helm`, `"type": "helm"` | helpers in `gen.libsonnet` |
+
+Every library is a directory with `main.libsonnet` as its entry point, whether
+it comes from flags (`generate <type> -o DIR`) or from a library file
+(`generate --config <name>.libsonnet-gen.json`); both write the same files.
 
 ## Installation
 
@@ -39,29 +43,36 @@ go install github.com/thisisibrahimd/libsonnet-gen@latest
 ## Quick start
 
 ```bash
-# a JSON Schema (file or URL) -> one library file
-libsonnet-gen jsonschema --schema https://json.schemastore.org/golangci-lint.json -o golangci.libsonnet
+# a JSON Schema (file or URL)
+libsonnet-gen generate jsonschema --schema https://json.schemastore.org/golangci-lint.json -o lib/golangci
 
 # the schemas of any OpenAPI document
-libsonnet-gen openapi --spec petstore.yaml --include '^(Pet|Order)$' -o petstore.libsonnet
+libsonnet-gen generate openapi --openapi petstore.yaml --include '^(Pet|Order)$' -o lib/petstore
 
 # Helm chart values
-libsonnet-gen helm --chart cert-manager --repo https://charts.jetstack.io --chart-version v1.19.1 -o cert-manager-values.libsonnet
-libsonnet-gen helm --chart oci://ghcr.io/stefanprodan/charts/podinfo -o podinfo-values.libsonnet
+libsonnet-gen generate helm --chart cert-manager --repo https://charts.jetstack.io --version v1.19.1 -o lib/cert-manager-values
+libsonnet-gen generate helm --chart oci://ghcr.io/stefanprodan/charts/podinfo -o lib/podinfo-values
 
-# a whole versioned library from a library file (Kubernetes/CRDs or any other type)
+# Kubernetes CRDs or OpenAPI
+libsonnet-gen generate kubernetes --crds https://.../certificates.yaml --prefix '^io\.cert-manager\..*' -o lib/cert-manager
+
+# a whole versioned library from a library file (any type)
 libsonnet-gen generate --config libs/cert-manager/cert-manager.libsonnet-gen.json
 libsonnet-gen generate --config libs/cert-manager/cert-manager.libsonnet-gen.json 1.19.1   # only some versions
 ```
 
+`generate <type>` also takes `--name` (default: the base name of `-o`),
+`--description`, `--patch-dir` and `--extension-dir`. Flag names equal the
+library file keys.
+
 Global flags: `--debug` (or `LIBSONNET_GEN_DEBUG=true`), `--log-format text|json`,
-`--version`. Logs go to stderr, so `-o -` / stdout output can be piped safely.
+`--version`. Logs go to stderr; nothing is written to stdout.
 The process stops cleanly on Ctrl-C / SIGTERM.
 
 ## Using a generated library
 
 ```jsonnet
-local values = import 'cert-manager-values.libsonnet';
+local values = import 'lib/cert-manager-values/main.libsonnet';
 
 values.withReplicaCount(2)
 + values.withCrds({ enabled: true })
@@ -94,7 +105,7 @@ For each field:
 | `xyz.withAbc(...)` | arrays of objects | builds a *single item*, to be passed to `withXyz` / `withXyzMixin` |
 
 ```jsonnet
-local lib = import './config.libsonnet';
+local lib = import 'lib/config/main.libsonnet';
 
 lib.withContainers([
   lib.containers.withName('app') + lib.containers.withImage('myapp:v1'),
@@ -231,7 +242,7 @@ supported.
 | `--chart ./app-1.2.3.tgz`, `--chart https://.../app-1.2.3.tgz` | packaged chart |
 | `--chart ./app` | unpacked chart directory |
 
-`--chart-version` selects the version (`1.2.3` and `v1.2.3` both match);
+`--version` selects the chart version (`1.2.3` and `v1.2.3` both match);
 without it the newest stable (non-prerelease) version is used. OCI chart
 layers are verified against their sha256 digest. Archives are read in memory
 with size limits; nothing is extracted to disk.
@@ -295,9 +306,9 @@ and secrets are redacted from logs and errors.
 
 ```bash
 helm registry login registry.example.com          # once
-libsonnet-gen helm --chart oci://registry.example.com/charts/app --chart-version 1.2.3
+libsonnet-gen generate helm --chart oci://registry.example.com/charts/app --version 1.2.3 -o lib/app
 
-echo "$TOKEN" | libsonnet-gen helm --chart app --repo https://charts.example.com \
+echo "$TOKEN" | libsonnet-gen generate helm --chart app --repo https://charts.example.com -o lib/app \
   --username ci --password-stdin
 ```
 
@@ -387,9 +398,9 @@ GitHub release notes. Until v1.0.0, breaking changes bump the minor version.
 
 ## Limitations
 
-- Generic `openapi` and `jsonschema` libraries are a single file. Referenced
-  schemas are expanded inline, so very large specs produce very large files
-  (GitHub's REST API description yields ~330k lines); see issue #15.
+- `openapi`, `jsonschema` and `helm` libraries keep all helpers in one
+  `gen.libsonnet`. Referenced schemas are expanded inline, so very large specs
+  produce very large files (GitHub's REST API description yields ~330k lines).
 - `anyOf`/`oneOf` alternatives are offered as the union of their properties;
   `not`, `if`/`then`/`else` conditions and `patternProperties` names are not
   modelled.

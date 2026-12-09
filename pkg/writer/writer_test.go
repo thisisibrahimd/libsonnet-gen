@@ -41,15 +41,3 @@ func TestWriteDir_InvalidJsonnetWritesNothing(t *testing.T) {
 	assert.Equal(t, "{ previous: true }\n", string(prev), "previous library is untouched")
 	assert.NoFileExists(t, filepath.Join(dir, "_gen", "b.libsonnet"))
 }
-
-func TestWriteFile(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "sub", "lib.libsonnet")
-	require.NoError(t, WriteFile(path, "{}\n"))
-	require.NoError(t, WriteFile(path, "{ a: 1 }\n"))
-	got, err := os.ReadFile(path)
-	require.NoError(t, err)
-	assert.Equal(t, "{ a: 1 }\n", string(got))
-	entries, err := os.ReadDir(filepath.Dir(path))
-	require.NoError(t, err)
-	assert.Len(t, entries, 1, "no temporary files are left behind")
-}
