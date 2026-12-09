@@ -2,7 +2,7 @@
 
 ## Purpose
 
-How generated files reach the disk: validated and formatted first, stale generated files removed, user files kept, single files replaced atomically.
+How generated files reach the disk: validated and formatted first, stale generated files removed, user files kept.
 
 ## Requirements
 
@@ -30,10 +30,3 @@ The version directory SHALL be created if missing. Files SHALL be written in sor
 #### Scenario: Fresh directory
 - **WHEN** the output directory does not exist
 - **THEN** it is created and every file is written
-
-### Requirement: Atomic single files
-A single output file (`-o`) SHALL be written to a temporary file in the same directory and renamed over the target, so readers never see a partial file. Parent directories SHALL be created and the temporary file SHALL always be removed.
-
-#### Scenario: Interrupted write
-- **WHEN** the process is killed while writing `lib.libsonnet`
-- **THEN** `lib.libsonnet` is either the old file or the new one

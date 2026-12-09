@@ -26,4 +26,4 @@
 - [x] 4.2 Update README, AGENTS.md and TESTING.md
 - [x] 4.3 Changie notes
 - [x] 4.4 `make all` and `openspec validate --all --strict`
-- [ ] 4.5 On archive, update the Purpose of `library-config` and `generate-command` to name `<name>.libsonnet-gen.json`
+- [x] 4.5 On archive, update the Purpose of `library-config` and `generate-command` to name `<name>.libsonnet-gen.json`

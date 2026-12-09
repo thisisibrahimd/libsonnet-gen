@@ -35,7 +35,7 @@ The first `versionLimit` (default 10) versions matching `includeVersions` SHALL 
 - **THEN** pre-release versions can become targets
 
 ### Requirement: Target fields
-Each target SHALL have output equal to the version without a leading `v`, and a `helm` object with the generator's `chart`, `repo`, `schemaMode` and `auth` plus `version` set to the listed version. It SHALL get the generator's `patchDir` and `extensionDir`.
+Each target SHALL have output equal to the version without a leading `v`, and a `helm` object with the generator's `chart`, `repo`, `schemaMode` and `auth` plus `version` set to the listed version. The library-level `patchDir` and `extensionDir` SHALL apply to it.
 
 #### Scenario: v-prefixed chart version
 - **WHEN** listed version `v1.19.1` is kept
