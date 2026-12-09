@@ -21,6 +21,8 @@ import (
 //
 //	generate             all versions of a library from <name>.libsonnet-gen.json
 //	generate <type>      one library from flags (kubernetes, jsonschema, openapi, helm)
+//	init                 create libsonnet-gen.json
+//	validate             check libsonnet-gen.json offline
 func NewRootCommand() *cli.Command {
 	return NewRootCommandWithIO(os.Stdin, os.Stdout, os.Stderr)
 }
@@ -49,6 +51,8 @@ func NewRootCommandWithIO(stdin io.Reader, stdout, stderr io.Writer) *cli.Comman
 		},
 		Commands: []*cli.Command{
 			generateCommand(st),
+			initCommand(),
+			validateCommand(),
 		},
 	}
 }

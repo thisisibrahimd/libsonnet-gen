@@ -22,6 +22,7 @@ make release/notes PRERELEASE=alpha.1  # write .changes/<version>.md, then commi
 - `libsonnet-gen generate <type> -o DIR [--name] [--description] [--patch-dir] [--extension-dir]` — one library from flags, written directly into DIR; same files as `--config` with a single target and no output. Flag names equal config keys.
   - `kubernetes (--crds F... | --openapi F...) [--prefix re]`, `jsonschema --schema S`, `openapi --openapi S... [--include re]`
   - `helm --chart <name|oci://...|.tgz|dir> [--repo url|name] [--version v] [--schema-mode auto|schema|infer|merge]` (+ helm auth flags)
+- `libsonnet-gen init` writes an empty `libsonnet-gen.json` (never overwrites); `libsonnet-gen validate [--manifest F]` checks it offline and read-only.
 - Nothing is written to stdout.
 - `--debug`, `--log-format json`; logs go to stderr.
 - `generate --config` is required and must name `<name>.libsonnet-gen.json`; the file name is the library name. `output` and relative paths are relative to the config file's directory, not cwd.
@@ -34,7 +35,8 @@ Packages are organized by stage; dependencies only point forward.
 | Stage | Package | Role |
 |---|---|---|
 | CLI | `cmd/libsonnet-gen/` | flags and I/O only; one file per subcommand |
-| config | `pkg/config/` | library file types, naming, defaults, validation |
+| config | `pkg/config/` | library file types, naming, defaults, validation (`Problems` carries JSON paths) |
+| config | `pkg/manifest/` | `libsonnet-gen.json`: find, parse entries into `config.Config` (inputs from the root, `OutDir` = root/output), cross-library rules, local-reference checks; schema in `schema/libsonnet-gen.schema.json` |
 | orchestration | `pkg/pipeline/` | runs the steps of each library type (`steps` table) |
 | discovery | `pkg/discovery/` | versions from GitHub tags (CRDs) or Helm chart versions |
 | source | `pkg/source/fetch/` | HTTP/file client: timeouts, retries, size limit, GITHUB_TOKEN only to GitHub hosts, `Redact` |

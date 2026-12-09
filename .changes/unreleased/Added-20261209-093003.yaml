@@ -1,0 +1,3 @@
+kind: Added
+body: '`init` and `validate` commands for the `libsonnet-gen.json` manifest: each entry is a `<name>.libsonnet-gen.json` body plus `output`. `validate` reports every problem with its JSON path, offline and read-only. Published JSON Schema at `schema/libsonnet-gen.schema.json`.'
+time: 2026-12-09T09:30:03.332336-05:00
