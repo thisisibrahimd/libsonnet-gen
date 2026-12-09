@@ -83,6 +83,7 @@ The `validate` command reports the problems. `install`, `--check` and `--frozen`
       "versions": {
         "1.15.0": {
           "source": "v1.15.0",
+          "ref": "<commit sha>",
           "fetched": {
             "https://raw.githubusercontent.com/cert-manager/cert-manager/v1.15.0/deploy/crds/crd-certificates.yaml": "sha256:…"
           },
@@ -102,23 +103,22 @@ Each version is keyed by its `output`; the shorthand uses `""`. `pkg/lock` encod
 
 *Alternative:* storing one digest per file. Rejected: it makes the lock much larger and diffs noisy. One digest per version is enough to detect drift, and `--check` reports drift per version.
 
-### 6. Observing fetches and pinning versions
+### 6. Recording sources and pinning versions
 
-`fetch.Client` gets an optional `Observer` interface: `Fetched(url string, body []byte) error`. Every successful `Get`, `GetWithHeader` and OCI blob pull calls it. That covers chart archives, CRDs, schemas and OpenAPI documents, but not token endpoints or `index.yaml`/tag listings. Those are discovery traffic, and their results are already pinned by version.
+Every place that reads a source document calls `fetch.Record(ctx, location, body)`: CRD and Kubernetes OpenAPI documents (`swagger.Load`), OpenAPI documents (`openapi.Load`), JSON Schemas and their `$ref`s (the schema loader), chart archives (repository downloads and local `.tgz` files) and OCI chart layers. Token endpoints, `index.yaml` and tag or tree listings are discovery traffic and are not recorded; their results are pinned by version.
 
-- **Normal installs** record a redacted URL (`fetch.Redact`) and its digest.
-- **Frozen installs** compare against the lock and return an error on a mismatch. That aborts the library before anything is written.
+`install` puts a `recorder` in the context of each target (`fetch.WithRecorder`).
+- **Normal installs** record a redacted URL (`fetch.Redact`), or for local files (including `file://` URLs) the path relative to the project root, with its sha256.
+- **Frozen installs** compare against the lock and return an error on a mismatch, which aborts the library before anything is written.
 
-The observer is set through `pipeline.Options.Observer` and passed down to `credentials.Options`, which builds every client. No context values are used, so the dependency is visible in signatures.
+*Why a context value, not a client option:* sources are read through `fetch.Default()` by loaders deep in the schema packages, and the same clients make index, tag and token requests that must not be recorded. An explicit call at each content site records exactly the right reads with a one-line change per site; the AGENTS.md gotcha lists the sites.
 
-Local files are recorded by the steps that read them, keyed by their path relative to the project root.
+**Pinning.** Discovery sets `Target.Pin` (`{Version, Ref}`: the tag and the commit SHA it was read at for GitHub, the chart version for Helm), and the Helm step sets it to the chart's resolved version when `version` is empty. The lock stores them as `source` and `ref`.
+- For a spec generator, `install` sets `SpecGenerator.Pinned`. Discovery then skips listing and deduplication and reads each version at the recorded ref, so the fetched URLs match the lock byte for byte (`Versions` would read at the tag, giving different URLs).
+- For a Helm target with an empty `version`, it sets `Helm.Version` to the recorded version.
+- Pins are used only while the entry matches the lock; `--refresh` skips them, and `install --refresh` regenerates every library with a spec generator or an unversioned chart.
 
-**Pinning** reuses existing configuration fields, so discovery and the source code need no new modes:
-- For a spec generator, `install` sets `SpecGenerator.Versions` to the pinned list, which skips tag listing and makes no API calls.
-- For a Helm target with an empty `version`, it sets `Helm.Version` to the pinned resolved version.
-- `--refresh` skips both.
-
-The resolved versions are reported back through `pipeline.Result`. `FromConfig` returns it alongside the error: for each output, the source version and the fetched digests.
+`pipeline.Build` generates a target's files, patches and extensions without writing them, so `install` builds every version of a library before writing any.
 
 ### 7. Package layout and stages
 
@@ -152,7 +152,7 @@ pkg/install      Plan (compare manifest + lock + disk; no network) → actions;
 - **[Risk]** A 98-library manifest is a large file, and merge conflicts in the lock are likely when automation and humans edit at once. → The lock is sorted and has one block per library, so conflicts stay local. The lock spec says what to do on a conflict (fail with a clear message, then resolve or `--refresh`).
 - **[Risk]** A SIGKILL during a library's write phase can leave that directory partially written. → `install` then sees a files-digest mismatch and regenerates it. `--check` reports it.
 - **[Trade-off]** `--check` does not re-fetch sources, so it cannot detect upstream drift; only `--frozen` does. → This keeps `--check` fast and offline for pre-commit and CI. Scheduled automation runs `--frozen` or `--refresh`.
-- **[Trade-off]** The skip check trusts the generator version string, and every dev build reports `dev`. → For dev builds, the generator version never counts as matching, so they always regenerate. They still use the pinned versions.
+- **[Trade-off]** The skip check compares the generator version string, and every local build reports `dev`, so two different dev builds look the same. → Accepted: release builds carry their version. To regenerate everything with a dev build, delete the lock first. Treating `dev` as never matching would make skipping untestable.
 - **[Risk]** The schema URL points at `main`, so a breaking change to the manifest format would show up in editors for users of older binaries. → A breaking change publishes a new file (`libsonnet-gen.v2.schema.json`) instead of editing the existing one.
 
 ## Migration Plan

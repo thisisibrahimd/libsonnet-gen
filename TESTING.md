@@ -178,7 +178,9 @@ Debug files are written to the test's temporary directory.
 | `pkg/config/` | `config_test.go` | Unit | Validation; every `libs/*/*.libsonnet-gen.json` must load and match its directory |
 | `pkg/discovery/` | `discovery_test.go` | Unit, fake GitHub | Version discovery |
 | `pkg/library/` | `library_test.go` | Unit | Patches, extensions, main.libsonnet |
-| `pkg/writer/` | `writer_test.go` | Unit | All-or-nothing writes, stale file cleanup, atomic files |
+| `pkg/writer/` | `writer_test.go` | Unit | All-or-nothing writes, stale file cleanup, `Remove` keeps user files |
+| `pkg/manifest/` | `manifest_test.go` | Unit | Every manifest rule with its JSON path; schema and Go agree on all 98 libs, the README example and invalid cases |
+| `pkg/install/` | `install_test.go` | Fake servers | Skip, pin, refresh, prune, adopt, check, frozen, failures, cancellation, `--jobs` determinism |
 | `cmd/libsonnet-gen/` | `root_test.go` + `testdata/` | CLI end-to-end | Subcommands |
 
 No test needs network access; servers are faked with `httptest`.

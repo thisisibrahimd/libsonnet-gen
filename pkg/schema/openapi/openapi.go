@@ -73,6 +73,9 @@ func Load(ctx context.Context, locations ...string) (*Document, error) {
 		if err != nil {
 			return nil, err
 		}
+		if err := fetch.Record(ctx, loc, data); err != nil {
+			return nil, err
+		}
 		doc, err := Parse(data, loc)
 		if err != nil {
 			return nil, xerrors.Newf("%s: %w", loc, err)

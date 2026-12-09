@@ -74,7 +74,14 @@ func helmStep(ctx context.Context, cfg *config.Config, t *config.Target, opts Op
 	if err != nil {
 		return nil, err
 	}
-	return singleFile(helmLibrary(ctx, h, auth))
+	lib, version, err := helmLibrary(ctx, h, auth)
+	if err != nil {
+		return nil, err
+	}
+	if t.Pin.Version == "" {
+		t.Pin = config.Pin{Version: version}
+	}
+	return singleFile(lib, nil)
 }
 
 // jsonSchemaLibrary generates a library from a JSON Schema file or URL and returns
@@ -109,19 +116,21 @@ func openAPILibrary(ctx context.Context, locations []string, include string) (st
 	return formatted(jsonschema.Collection(schemas))
 }
 
-// helmLibrary generates a values library for a chart.
-func helmLibrary(ctx context.Context, chart config.HelmChart, auth credentials.Options) (string, error) {
+// helmLibrary generates a values library for a chart and returns it with the
+// chart's version.
+func helmLibrary(ctx context.Context, chart config.HelmChart, auth credentials.Options) (lib, version string, err error) {
 	c, err := helm.Load(ctx, helm.Source{Chart: chart.Chart, Repo: chart.Repo, Version: chart.Version}, auth)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	slog.Debug("loaded chart", slog.String("name", c.Metadata.Name), slog.String("version", c.Metadata.Version),
 		slog.Bool("hasSchema", len(c.Schema) > 0), slog.Int("subcharts", len(c.Dependencies)))
 	sch, err := helmvalues.Schema(ctx, c, chart.SchemaMode)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
-	return formatted(jsonschema.Library("", sch))
+	lib, err = formatted(jsonschema.Library("", sch))
+	return lib, c.Metadata.Version, err
 }
 
 func formatted(t builder.Type) (string, error) {

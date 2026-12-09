@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/samber/lo"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -122,6 +123,47 @@ func TestGithub_ExplicitVersions(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, targets, 1)
 	assert.Equal(t, "https://raw.example/o/r/v1.3.0/config/crd/a.yaml", targets[0].Crds[0])
+}
+
+// TestGithub_Pinned replays versions found earlier: same refs and outputs,
+// and no tag listing.
+func TestGithub_Pinned(t *testing.T) {
+	srv := fakeGitHub(t)
+	g := newGen(t, srv, config.TargetGenerator{})
+	discovered, err := g.Targets(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, config.Pin{Version: "v1.3.0", Ref: "c130"}, discovered[0].Pin)
+
+	pins := lo.Map(discovered, func(t config.Target, _ int) config.Pin { return t.Pin })
+	g = newGen(t, srv, config.TargetGenerator{Pinned: pins})
+	g.Client.HTTP = &http.Client{Transport: noTags{t}}
+	pinned, err := g.Targets(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, discovered, pinned)
+}
+
+// noTags fails the test on any tag listing request.
+type noTags struct{ t *testing.T }
+
+func (n noTags) RoundTrip(r *http.Request) (*http.Response, error) {
+	if strings.HasSuffix(r.URL.Path, "/tags") {
+		n.t.Errorf("pinned discovery listed tags: %s", r.URL)
+	}
+	return http.DefaultTransport.RoundTrip(r)
+}
+
+func TestHelm_PinnedAndPins(t *testing.T) {
+	g, err := NewHelm(config.TargetGenerator{
+		Type: "helm", Chart: "c", IncludeVersions: config.DefaultIncludeVersions,
+		Pinned: []config.Pin{{Version: "v1.0.0"}},
+	}, nil)
+	require.NoError(t, err)
+	targets, err := g.Targets(context.Background())
+	require.NoError(t, err, "pinned versions need no listing")
+	require.Len(t, targets, 1)
+	assert.Equal(t, "1.0.0", targets[0].Output)
+	assert.Equal(t, "v1.0.0", targets[0].Helm.Version)
+	assert.Equal(t, config.Pin{Version: "v1.0.0"}, targets[0].Pin)
 }
 
 func TestGithub_NoMatchingVersions(t *testing.T) {

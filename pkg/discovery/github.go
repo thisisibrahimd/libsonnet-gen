@@ -26,6 +26,8 @@ type GitHub struct {
 	DedupeCrds      bool
 	Versions        []string
 	VersionPrefix   string
+	// Pinned replaces listing with versions found earlier.
+	Pinned []config.Pin
 
 	// APIBaseURL and RawBaseURL default to api.github.com and
 	// raw.githubusercontent.com; overridable for tests / GitHub Enterprise.
@@ -54,6 +56,7 @@ func NewGitHub(cfg config.TargetGenerator) (*GitHub, error) {
 		DedupeCrds:      true,
 		Versions:        cfg.Versions,
 		VersionPrefix:   "v",
+		Pinned:          cfg.Pinned,
 		APIBaseURL:      "https://api.github.com",
 		RawBaseURL:      "https://raw.githubusercontent.com",
 		Client:          fetch.Default(),
@@ -141,7 +144,12 @@ func (tg *GitHub) Targets(ctx context.Context) ([]config.Target, error) {
 
 	var versions []versionInfo
 	var err error
-	if len(tg.Versions) > 0 {
+	switch {
+	case len(tg.Pinned) > 0:
+		for _, p := range tg.Pinned {
+			versions = append(versions, versionInfo{name: p.Version, ref: p.Ref, output: strings.TrimPrefix(p.Version, "v")})
+		}
+	case len(tg.Versions) > 0:
 		for _, v := range tg.Versions {
 			versions = append(versions, versionInfo{
 				name:   v,
@@ -149,7 +157,7 @@ func (tg *GitHub) Targets(ctx context.Context) ([]config.Target, error) {
 				output: strings.TrimPrefix(v, "v"),
 			})
 		}
-	} else {
+	default:
 		versions, err = tg.collectVersions(ctx)
 		if err != nil {
 			return nil, err
@@ -173,7 +181,7 @@ func (tg *GitHub) Targets(ctx context.Context) ([]config.Target, error) {
 			return nil, err
 		}
 		if len(spec.Crds) == 0 {
-			if len(tg.Versions) > 0 {
+			if len(tg.Versions) > 0 || len(tg.Pinned) > 0 {
 				return nil, xerrors.Newf("no CRD files found for version %s in %s", v.name, tg.CrdPath)
 			}
 			slog.Warn("no CRD files found, skipping version", slog.String("version", v.name), slog.String("crdPath", tg.CrdPath))
@@ -219,6 +227,7 @@ func (tg *GitHub) buildSpecForVersion(ctx context.Context, v versionInfo) (confi
 	return config.Target{
 		Output: v.output,
 		Crds:   crdURLs,
+		Pin:    config.Pin{Version: v.name, Ref: v.ref},
 	}, nil
 }
 

@@ -133,6 +133,17 @@ type Target struct {
 
 	// helm: chart to generate values helpers for
 	Helm *HelmChart `json:"helm,omitempty"`
+
+	// Pin is the upstream version a spec generator discovered this target
+	// at; empty for listed specs.
+	Pin Pin `json:"-"`
+}
+
+// Pin identifies a discovered version: Version is the tag or chart version,
+// Ref the git ref its files were read at (GitHub; empty for Helm).
+type Pin struct {
+	Version string `json:"version,omitempty"`
+	Ref     string `json:"ref,omitempty"`
 }
 
 // TargetGenerator discovers targets automatically.
@@ -158,6 +169,10 @@ type TargetGenerator struct {
 	IncludeVersions string   `json:"includeVersions,omitempty"`
 	Versions        []string `json:"versions,omitempty"`
 	VersionPrefix   *string  `json:"versionPrefix,omitempty"`
+
+	// Pinned replaces discovery with versions found earlier (see
+	// libsonnet-gen.lock): no listing, no deduplication, same refs.
+	Pinned []Pin `json:"-"`
 }
 
 // Config describes one library, read from <name>.libsonnet-gen.json.
