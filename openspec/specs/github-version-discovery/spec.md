@@ -46,10 +46,10 @@ The CRD files of a version SHALL be the blobs under `crdPath`, recursively, endi
 - **THEN** `a.yaml` is included
 
 ### Requirement: Prefix from the generator
-Discovered targets SHALL have no `prefix` of their own; the generator's `prefix` SHALL be used. Each target SHALL get the generator's `patchDir` and `extensionDir`.
+Discovered targets SHALL have no `prefix` of their own; the library-level `prefix` SHALL be used. The library-level `patchDir` and `extensionDir` SHALL apply to every discovered target.
 
 #### Scenario: Generator prefix
-- **WHEN** a generator sets `"prefix": "^io\\.cert-manager\\..*"`
+- **WHEN** a library with a `github` generator sets `"prefix": "^io\\.cert-manager\\..*"`
 - **THEN** every discovered version is filtered with that prefix
 
 ### Requirement: GitHub token
