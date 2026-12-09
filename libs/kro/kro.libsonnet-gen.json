@@ -1,0 +1,12 @@
+{
+  "description": "kro jsonnet library",
+  "prefix": "^run\\.kro\\..*",
+  "specs": [
+    {
+      "output": "0.8.4",
+      "crds": [
+        "https://raw.githubusercontent.com/kubernetes-sigs/kro/refs/tags/v0.8.4/helm/crds//kro.run_resourcegraphdefinitions.yaml"
+      ]
+    }
+  ]
+}

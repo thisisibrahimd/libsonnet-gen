@@ -1,0 +1,3 @@
+kind: Removed
+body: 'Config keys `libName`, `outputDir`, per-target `patchDir`/`extensionDir` and `specGenerator.prefix`/`patchDir`/`extensionDir`, and OCI charts written as `repo: oci://...` (use `chart: oci://<registry>/<path>/<name>`).'
+time: 2026-12-09T08:56:48.25527-05:00

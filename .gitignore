@@ -2,7 +2,8 @@
 dist/
 
 libs/*/*
-!libs/*/config.json
+!libs/*/*.libsonnet-gen.json
+!libs/*/custom/
 
 # built by make build
 /libsonnet-gen

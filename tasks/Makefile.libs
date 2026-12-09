@@ -11,9 +11,9 @@ libs/list:
 libs/all: build
 	@scripts/generate-all-libs.sh $(BINARY) $(LIBS_DIR) $(LIBS_PARALLEL)
 
-## Generate the library libs/<name> from its config.json
+## Generate the library libs/<name> from libs/<name>/<name>.libsonnet-gen.json
 libs/%: build FORCE
-	$(BINARY) generate --config $(LIBS_DIR)/$*/config.json $(VERSIONS)
+	$(BINARY) generate --config $(LIBS_DIR)/$*/$*.libsonnet-gen.json $(VERSIONS)
 
 ## Generate docsonnet docs for libs/<name> (needs docsonnet and yq)
 docs/%: FORCE

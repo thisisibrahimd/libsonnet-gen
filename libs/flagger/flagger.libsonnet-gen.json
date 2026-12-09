@@ -1,0 +1,30 @@
+{
+  "description": "flagger jsonnet library",
+  "prefix": "^app\\.flagger\\..*",
+  "specs": [
+    {
+      "output": "1.38.0",
+      "crds": [
+        "https://raw.githubusercontent.com/fluxcd/flagger/v1.38.0/charts/flagger/crds/crd.yaml"
+      ]
+    },
+    {
+      "output": "1.39.0",
+      "crds": [
+        "https://raw.githubusercontent.com/fluxcd/flagger/v1.39.0/charts/flagger/crds/crd.yaml"
+      ]
+    },
+    {
+      "output": "1.40.0",
+      "crds": [
+        "https://raw.githubusercontent.com/fluxcd/flagger/v1.40.0/charts/flagger/crds/crd.yaml"
+      ]
+    },
+    {
+      "output": "1.41.0",
+      "crds": [
+        "https://raw.githubusercontent.com/fluxcd/flagger/v1.41.0/charts/flagger/crds/crd.yaml"
+      ]
+    }
+  ]
+}

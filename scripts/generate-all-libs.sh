@@ -10,7 +10,7 @@ LOG_DIR=$(mktemp -d)
 FAILED="${LOG_DIR}/failed"
 : > "${FAILED}"
 
-for config in "${LIBS_DIR}"/*/config.json; do
+for config in "${LIBS_DIR}"/*/*.libsonnet-gen.json; do
   lib=$(basename "$(dirname "${config}")")
   while [ "$(jobs -rp | wc -l)" -ge "${PARALLEL}" ]; do wait -n; done
   (

@@ -49,9 +49,9 @@ libsonnet-gen openapi --spec petstore.yaml --include '^(Pet|Order)$' -o petstore
 libsonnet-gen helm --chart cert-manager --repo https://charts.jetstack.io --chart-version v1.19.1 -o cert-manager-values.libsonnet
 libsonnet-gen helm --chart oci://ghcr.io/stefanprodan/charts/podinfo -o podinfo-values.libsonnet
 
-# a whole versioned library from config.json (Kubernetes/CRDs or any other type)
-libsonnet-gen generate --config libs/cert-manager/config.json
-libsonnet-gen generate --config libs/cert-manager/config.json 1.19.1   # only some versions
+# a whole versioned library from a library file (Kubernetes/CRDs or any other type)
+libsonnet-gen generate --config libs/cert-manager/cert-manager.libsonnet-gen.json
+libsonnet-gen generate --config libs/cert-manager/cert-manager.libsonnet-gen.json 1.19.1   # only some versions
 ```
 
 Global flags: `--debug` (or `LIBSONNET_GEN_DEBUG=true`), `--log-format text|json`,
@@ -128,35 +128,42 @@ already in lowerCamelCase keeps the plain name and the other is renamed
 
 ## Config files
 
-`generate` reads a `config.json` and writes every target to
-`<outputDir>/<output>/` (`outputDir` and relative paths are relative to the
-config file). Unknown fields are rejected and all problems are reported at
-once.
+A library file describes one library and is named `<name>.libsonnet-gen.json`;
+the file name gives the library name (letters, digits, `.`, `_`, `-`).
+`generate --config <name>.libsonnet-gen.json` writes every target to
+`<config dir>/<output>/`; all relative paths are relative to the config
+file. A single target may leave `output` empty and is then written into the
+config file's directory. Unknown fields are rejected and all problems are
+reported at once.
 
 ```json
 {
   "type": "kubernetes",
-  "libName": "cloudnative-pg",
   "description": "Generated Jsonnet library for CloudNativePG",
-  "outputDir": ".",
+  "prefix": "^io\\.cnpg\\.postgresql\\..*",
+  "patchDir": "custom",
+  "extensionDir": "extensions",
   "specs": [
     {
       "output": "1.27.0",
-      "prefix": "^io\\.cnpg\\.postgresql\\..*",
-      "crds": ["https://raw.githubusercontent.com/cloudnative-pg/cloudnative-pg/v1.27.0/config/crd/bases/postgresql.cnpg.io_clusters.yaml"],
-      "patchDir": "custom",
-      "extensionDir": "extensions"
+      "crds": ["https://raw.githubusercontent.com/cloudnative-pg/cloudnative-pg/v1.27.0/config/crd/bases/postgresql.cnpg.io_clusters.yaml"]
     }
   ]
 }
 ```
 
-| `type` | Spec source fields |
-|---|---|
-| `kubernetes` (default) | `crds` (list) **or** `openapi` (one document or a list, e.g. the per-group `/openapi/v3` documents); `prefix` regex selects definitions |
-| `jsonschema` | `schema` |
-| `openapi` | `openapi` (one or a list); `prefix` regex selects schema names |
-| `helm` | `helm`: `{ "chart", "repo", "version", "schemaMode", "auth" }` |
+`prefix`, `include`, `patchDir` and `extensionDir` apply to every target; a
+target may override `prefix` or `include`.
+
+| `type` | Spec source fields | Filter |
+|---|---|---|
+| `kubernetes` (default) | `crds` (list) **or** `openapi` (one document or a list, e.g. the per-group `/openapi/v3` documents) | `prefix` regex selects definitions |
+| `jsonschema` | `schema` | |
+| `openapi` | `openapi` (one or a list) | `include` regex selects schema names |
+| `helm` | `helm`: `{ "chart", "repo", "version", "schemaMode", "auth" }` | |
+
+Several libraries in one file belong in the manifest, `libsonnet-gen.json`
+(planned).
 
 A failing version does not stop the others; the run reports every failed
 version and exits non-zero. Generating a Kubernetes target whose `prefix`
@@ -170,12 +177,11 @@ Instead of `specs`, a `specGenerator` discovers versions.
 
 ```json
 {
-  "libName": "cloudnative-pg",
+  "prefix": "^io\\.cnpg\\.postgresql\\..*",
   "specGenerator": {
     "type": "github",
     "repo": "https://github.com/cloudnative-pg/cloudnative-pg",
-    "crdPath": "config/crd/bases",
-    "prefix": "^io\\.cnpg\\.postgresql\\..*"
+    "crdPath": "config/crd/bases"
   }
 }
 ```
@@ -187,7 +193,9 @@ Instead of `specs`, a `specGenerator` discovers versions.
 | `versionPrefix` | `"v"` | prepended to `versions` to form the git ref |
 | `includeVersions` | `^v?\d+\.\d+\.\d+$` | regex filter on tag names |
 | `dedupeCrds` | `true` | skip versions whose CRD directory is identical to the previous one |
-| `patchDir`, `extensionDir` | | applied to every discovered version |
+
+The library's `prefix` (required), `patchDir` and `extensionDir` apply to every
+discovered version.
 
 Set `GITHUB_TOKEN` to raise the GitHub API rate limit from 60 to 5,000
 requests per hour (`GITHUB_TOKEN=$(gh auth token) libsonnet-gen generate ...`).
@@ -199,7 +207,6 @@ or an OCI registry's tags:
 ```json
 {
   "type": "helm",
-  "libName": "podinfo-values",
   "specGenerator": {
     "type": "helm",
     "chart": "oci://ghcr.io/stefanprodan/charts/podinfo",
@@ -220,8 +227,7 @@ supported.
 |---|---|
 | `--chart app --repo https://charts.example.com` | classic chart repository (`index.yaml`) |
 | `--chart app --repo mycompany` | a repository added with `helm repo add mycompany ...` |
-| `--chart app --repo oci://ghcr.io/org/charts` | OCI registry namespace |
-| `--chart oci://ghcr.io/org/charts/app[:1.2.3]` | OCI reference |
+| `--chart oci://ghcr.io/org/charts/app[:1.2.3]` | OCI registry (the only OCI spelling; `--repo oci://...` is rejected) |
 | `--chart ./app-1.2.3.tgz`, `--chart https://.../app-1.2.3.tgz` | packaged chart |
 | `--chart ./app` | unpacked chart directory |
 
@@ -303,14 +309,14 @@ containers)`) are added by hand. There are two methods for extending.
 
 ### `custom` patches
 
-`.libsonnet` files in `patchDir` are copied to `_custom/` (keeping their
-relative paths) and *automatically merged* with the generated result in
-`main.libsonnet`, so they become part of the exported API. For example the
-patches in `libs/k8s`:
+`.libsonnet` files in the library's `patchDir` are copied to `_custom/` of
+every version (keeping their paths relative to `patchDir`) and *automatically
+merged* with the generated result in `main.libsonnet`, so they become part of
+the exported API. For example the patches in `libs/k8s`:
 
 ```
 libs/k8s/
-├── config.json
+├── k8s.libsonnet-gen.json
 └── custom
     └── core
         ├── apps.libsonnet           # Constructors for apps/v1 (daemonSet, deployment, statefulSet)
@@ -323,12 +329,12 @@ libs/k8s/
 ```
 
 ```json
-{ "libName": "k8s", "specs": [{ "output": "<version>", "openapi": "...", "patchDir": "custom/core" }] }
+{ "patchDir": "custom/core", "specs": [{ "output": "<version>", "openapi": "..." }] }
 ```
 
 ### Extensions
 
-Files in `extensionDir` are copied to `extensions/` but are **not applied
+Files in the library's `extensionDir` are copied to `extensions/` but are **not applied
 automatically**; users import them explicitly:
 
 ```jsonnet

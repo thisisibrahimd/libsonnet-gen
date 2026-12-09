@@ -55,8 +55,6 @@ func (g *Helm) Targets(ctx context.Context) ([]config.Target, error) {
 				SchemaMode: g.cfg.SchemaMode,
 				Auth:       g.cfg.Auth,
 			},
-			PatchDir:     g.cfg.PatchDir,
-			ExtensionDir: g.cfg.ExtensionDir,
 		}
 	})
 	return targets, nil

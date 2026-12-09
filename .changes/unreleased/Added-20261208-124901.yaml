@@ -1,3 +1,3 @@
 kind: Added
-body: New `jsonschema` and `generate` commands. `generate --config` builds every library type from a `config.json`, and accepts versions to regenerate only some of them.
+body: New `jsonschema` and `generate` commands. `generate --config` builds every library type from a `<name>.libsonnet-gen.json` library file, and accepts versions to regenerate only some of them.
 time: 2026-12-08T12:49:01.091145-05:00

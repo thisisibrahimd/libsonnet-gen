@@ -9,7 +9,7 @@ make                                   # list targets (Cloud Posse style, target
 make build                             # ./libsonnet-gen
 make all                               # lint + race tests (what CI runs)
 make test                              # go test ./...
-make libs/<name>                       # build, then generate libs/<name>/config.json
+make libs/<name>                       # build, then generate libs/<name>/<name>.libsonnet-gen.json
 make libs/<name> VERSIONS="1.27.0"     # regenerate specific versions only
 make libs/all                          # regenerate every library (LIBS_PARALLEL=4)
 make test/golden                       # regenerate golden fixtures (jsonschema + kubernetes compilers)
@@ -21,19 +21,19 @@ make release/notes PRERELEASE=alpha.1  # write .changes/<version>.md, then commi
 - `libsonnet-gen generate --config <file> [versions...]` — any config `type` (kubernetes, jsonschema, openapi, helm)
 - `libsonnet-gen jsonschema --schema <path|url> [-o file]`
 - `libsonnet-gen openapi --spec <path|url> [--spec ...] [--include regex] [-o file]`
-- `libsonnet-gen helm --chart <name|oci://...|.tgz|dir> [--repo url|name|oci://] [--chart-version v] [--schema-mode auto|schema|infer|merge] [-o file]`
+- `libsonnet-gen helm --chart <name|oci://...|.tgz|dir> [--repo url|name] [--chart-version v] [--schema-mode auto|schema|infer|merge] [-o file]`
 - `--debug`, `--log-format json`; logs go to stderr.
-- `outputDir` and relative paths in config.json are relative to the config file's directory, not cwd.
+- `generate --config` is required and must name `<name>.libsonnet-gen.json`; the file name is the library name. `output` and relative paths are relative to the config file's directory, not cwd.
 
 ## Code generation pipeline
 Packages are organized by stage; dependencies only point forward.
 ```
-config.json → discovery (optional) → targets → source → schema → compiler → library layout → writer
+<name>.libsonnet-gen.json → discovery (optional) → targets → source → schema → compiler → library layout → writer
 ```
 | Stage | Package | Role |
 |---|---|---|
 | CLI | `cmd/libsonnet-gen/` | flags and I/O only; one file per subcommand |
-| config | `pkg/config/` | config.json types, defaults, validation |
+| config | `pkg/config/` | library file types, naming, defaults, validation |
 | orchestration | `pkg/pipeline/` | runs the steps of each library type (`steps` table) |
 | discovery | `pkg/discovery/` | versions from GitHub tags (CRDs) or Helm chart versions |
 | source | `pkg/source/fetch/` | HTTP/file client: timeouts, retries, size limit, GITHUB_TOKEN only to GitHub hosts, `Redact` |
@@ -58,8 +58,8 @@ For each field, the generator creates:
 - Helper names are sanitized identifiers; the generated object always uses the original key. Name clashes are renamed with a warning.
 
 ## Custom patches vs extensions
-- **`custom/`** — auto-merged into `main.libsonnet` during generation. Declare via `"patchDir": "custom/core"` in `config.json`.
-- **`extensions/`** — NOT auto-applied. User must import manually. Declare via `"extensionDir": "extensions/core"`.
+- **`custom/`** — auto-merged into `main.libsonnet` during generation. Declare at the library level via `"patchDir": "custom/core"` (the leaf dir: patches import `../gen.libsonnet`).
+- **`extensions/`** — NOT auto-applied. User must import manually. Declare at the library level via `"extensionDir": "extensions/core"`.
 
 ## Toolchain
 - Go 1.26.6 (exact, see `go.mod`)
@@ -73,11 +73,11 @@ For each field, the generator creates:
 ## Gotchas
 - `make libs/*` builds `./libsonnet-gen` first; override with `BINARY=...`.
 - The Go task file is `tasks/Makefile.golang`, not `Makefile.go` — `go vet ./...` would try to parse a `.go` file.
-- `specGenerator` and manual `specs` are mutually exclusive in `config.json`; unknown fields are rejected.
-- `pkg/config/config_test.go` loads every `libs/*/config.json` — a broken library config fails the tests.
+- `specGenerator` and manual `specs` are mutually exclusive; unknown fields are rejected. `prefix` (kubernetes) / `include` (openapi) live at the library level, a target may override. OCI charts only as `chart: oci://...`.
+- `pkg/config/config_test.go` loads every `libs/*/*.libsonnet-gen.json` — a broken library config fails the tests.
 - The writer formats all files before writing anything and deletes generator-owned entries (`gen.libsonnet`, `main.libsonnet`, `_gen/`, `_custom/`, `extensions/`) before writing.
 - GitHub auto-discovery needs `GITHUB_TOKEN` for rate limits (60/hr unauth, 5000/hr with token).
-- Helm credentials: never put secrets in config.json (only `usernameEnv`/`passwordEnv`); don't read Docker config directly — only the Helm CLI's registry config and the credential helpers it names.
+- Helm credentials: never put secrets in library files (only `usernameEnv`/`passwordEnv`); don't read Docker config directly — only the Helm CLI's registry config and the credential helpers it names.
 - When adding new builder types, update both `String()` output and `Name()` — the Object builder uses child `Name()` as the object key.
 - A package has one stage/job; schema packages return compiled schemas and never call a compiler, compilers never fetch.
 - Field names that aren't identifiers need bracket notation: use `builder.FieldAccess`/`QuoteString`, never string concatenation.

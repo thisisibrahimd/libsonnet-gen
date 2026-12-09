@@ -1,0 +1,18 @@
+{
+  "description": "tinkerbell jsonnet library",
+  "prefix": "^org\\.tinkerbell\\..*",
+  "specs": [
+    {
+      "output": "0.23.0",
+      "crds": [
+        "https://raw.githubusercontent.com/tinkerbell/tinkerbell/v0.23.0/crd/bases/bmc.tinkerbell.org_jobs.yaml",
+        "https://raw.githubusercontent.com/tinkerbell/tinkerbell/v0.23.0/crd/bases/bmc.tinkerbell.org_machines.yaml",
+        "https://raw.githubusercontent.com/tinkerbell/tinkerbell/v0.23.0/crd/bases/bmc.tinkerbell.org_tasks.yaml",
+        "https://raw.githubusercontent.com/tinkerbell/tinkerbell/v0.23.0/crd/bases/tinkerbell.org_hardware.yaml",
+        "https://raw.githubusercontent.com/tinkerbell/tinkerbell/v0.23.0/crd/bases/tinkerbell.org_templates.yaml",
+        "https://raw.githubusercontent.com/tinkerbell/tinkerbell/v0.23.0/crd/bases/tinkerbell.org_workflowrulesets.yaml",
+        "https://raw.githubusercontent.com/tinkerbell/tinkerbell/v0.23.0/crd/bases/tinkerbell.org_workflows.yaml"
+      ]
+    }
+  ]
+}

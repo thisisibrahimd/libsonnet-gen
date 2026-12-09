@@ -8,7 +8,6 @@ package pipeline
 import (
 	"context"
 	"log/slog"
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -116,18 +115,18 @@ func checkVersions(targets []config.Target, versions []string) error {
 	return nil
 }
 
-// Target generates a single target of cfg into cfg.OutputDir/<output>.
+// Target generates a single target of cfg into <config dir>/<output>.
 func Target(ctx context.Context, cfg *config.Config, t *config.Target, opts Options) error {
 	generated, err := Files(ctx, cfg, t, opts)
 	if err != nil {
 		return err
 	}
 	files, err := library.Assemble(generated,
-		fetch.ResolvePath(cfg.Dir, t.PatchDir), fetch.ResolvePath(cfg.Dir, t.ExtensionDir))
+		fetch.ResolvePath(cfg.Dir, cfg.PatchDir), fetch.ResolvePath(cfg.Dir, cfg.ExtensionDir))
 	if err != nil {
 		return err
 	}
-	return writer.WriteDir(filepath.Join(cfg.OutputDir, t.Output), files, library.Entries())
+	return writer.WriteDir(cfg.OutputDir(t), files, library.Entries())
 }
 
 // step generates the files of one target of a library type.

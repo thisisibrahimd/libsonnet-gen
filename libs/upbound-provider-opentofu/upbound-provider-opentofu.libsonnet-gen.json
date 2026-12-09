@@ -1,0 +1,12 @@
+{
+  "description": "upbound-provider-opentofu jsonnet library",
+  "prefix": "^io\\.upbound\\.opentofu\\..*",
+  "specs": [
+    {
+      "output": "provider-opentofu/0.2.3",
+      "crds": [
+        "https://doc.crds.dev/raw/github.com/upbound/provider-opentofu@v0.2.3"
+      ]
+    }
+  ]
+}

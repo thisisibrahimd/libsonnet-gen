@@ -1,0 +1,3 @@
+kind: Changed
+body: '`prefix`, `patchDir` and `extensionDir` are set once per library (a target may override `prefix`). openapi libraries filter schemas with `include` instead of `prefix`.'
+time: 2026-12-09T08:56:48.245521-05:00

@@ -1,0 +1,36 @@
+{
+  "description": "clickhouse-operator jsonnet library",
+  "prefix": "^com\\.altinity\\.clickhouse\\..*",
+  "specs": [
+    {
+      "output": "0.21.3",
+      "crds": [
+        "https://raw.githubusercontent.com/Altinity/clickhouse-operator/release-0.21.3/deploy/operator/parts/crd.yaml"
+      ]
+    },
+    {
+      "output": "0.22.2",
+      "crds": [
+        "https://raw.githubusercontent.com/Altinity/clickhouse-operator/release-0.22.2/deploy/operator/parts/crd.yaml"
+      ]
+    },
+    {
+      "output": "0.23.5",
+      "crds": [
+        "https://raw.githubusercontent.com/Altinity/clickhouse-operator/release-0.23.5/deploy/operator/parts/crd.yaml"
+      ]
+    },
+    {
+      "output": "0.24.5",
+      "crds": [
+        "https://raw.githubusercontent.com/Altinity/clickhouse-operator/release-0.24.5/deploy/operator/parts/crd.yaml"
+      ]
+    },
+    {
+      "output": "0.25.0",
+      "crds": [
+        "https://raw.githubusercontent.com/Altinity/clickhouse-operator/release-0.25.0/deploy/operator/parts/crd.yaml"
+      ]
+    }
+  ]
+}

@@ -173,9 +173,9 @@ Debug files are written to the test's temporary directory.
 | `pkg/schema/helmvalues/` | `helmvalues_test.go` | Unit + eval | Values inference, comments, schema modes, fallbacks, subcharts |
 | `pkg/schema/swagger/`, `pkg/schema/crd/` | `*_test.go` + fixtures | Unit | Kubernetes OpenAPI / CRD loading |
 | `pkg/source/fetch/` | `fetch_test.go` | Unit, fake servers | Retries, limits, token scoping, redaction |
-| `pkg/source/helm/` | `helm_test.go` | Fake servers | Classic repos (basic auth, TLS, repositories.yaml, oci:// entries), OCI registry (tokens, Helm registry login, credential helpers, digests) |
+| `pkg/source/helm/` | `helm_test.go` | Fake servers | Classic repos (basic auth, TLS, repositories.yaml, index entries pointing at oci://), OCI registry (tokens, Helm registry login, credential helpers, digests) |
 | `pkg/source/helm/chart/`, `credentials/`, `registry/` | `*_test.go` | Unit | Archives and subcharts, version selection, Helm config home, config auth, OCI refs |
-| `pkg/config/` | `config_test.go` | Unit | Validation; every `libs/*/config.json` must load |
+| `pkg/config/` | `config_test.go` | Unit | Validation; every `libs/*/*.libsonnet-gen.json` must load and match its directory |
 | `pkg/discovery/` | `discovery_test.go` | Unit, fake GitHub | Version discovery |
 | `pkg/library/` | `library_test.go` | Unit | Patches, extensions, main.libsonnet |
 | `pkg/writer/` | `writer_test.go` | Unit | All-or-nothing writes, stale file cleanup, atomic files |

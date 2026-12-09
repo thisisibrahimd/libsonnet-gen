@@ -1,0 +1,42 @@
+{
+  "description": "kueue jsonnet library",
+  "prefix": "^io\\.x-k8s\\.kueue\\..*",
+  "specs": [
+    {
+      "output": "0.14.3",
+      "crds": [
+        "https://github.com/kubernetes-sigs/kueue/releases/download/v0.14.3/manifests.yaml"
+      ]
+    },
+    {
+      "output": "0.14.8",
+      "crds": [
+        "https://github.com/kubernetes-sigs/kueue/releases/download/v0.14.8/manifests.yaml"
+      ]
+    },
+    {
+      "output": "0.15.3",
+      "crds": [
+        "https://github.com/kubernetes-sigs/kueue/releases/download/v0.15.3/manifests.yaml"
+      ]
+    },
+    {
+      "output": "0.15.5",
+      "crds": [
+        "https://github.com/kubernetes-sigs/kueue/releases/download/v0.15.5/manifests.yaml"
+      ]
+    },
+    {
+      "output": "0.16.2",
+      "crds": [
+        "https://github.com/kubernetes-sigs/kueue/releases/download/v0.16.2/manifests.yaml"
+      ]
+    },
+    {
+      "output": "0.17.3",
+      "crds": [
+        "https://github.com/kubernetes-sigs/kueue/releases/download/v0.17.3/manifests.yaml"
+      ]
+    }
+  ]
+}

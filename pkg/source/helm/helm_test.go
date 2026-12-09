@@ -234,9 +234,15 @@ func TestOCI_AnonymousPullAndTags(t *testing.T) {
 	assert.Equal(t, []string{"2.0.0-beta.1", "1.1.0+build.1", "1.0.0", "0.9.0"}, versions)
 
 	// latest stable, "+" mapped to "_" in the tag
-	c, err := helm.Load(context.Background(), helm.Source{Chart: "app", Repo: "oci://" + reg.host() + "/charts"}, auth)
+	c, err := helm.Load(context.Background(), helm.Source{Chart: "oci://" + reg.host() + "/charts/app"}, auth)
 	require.NoError(t, err)
 	assert.Equal(t, "app", c.Metadata.Name)
+
+	// OCI is spelled only as the chart
+	_, err = helm.Load(context.Background(), helm.Source{Chart: "app", Repo: "oci://" + reg.host() + "/charts"}, auth)
+	require.ErrorContains(t, err, "set chart to oci://")
+	_, err = helm.ListVersions(context.Background(), "oci://"+reg.host()+"/charts", "app", auth)
+	require.ErrorContains(t, err, "set chart to oci://")
 
 	_, err = helm.Load(context.Background(), helm.Source{Chart: "oci://" + reg.host() + "/charts/app:1.0.0"}, auth)
 	require.NoError(t, err)

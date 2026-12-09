@@ -76,8 +76,7 @@ func newGen(t *testing.T, srv *httptest.Server, cfg config.TargetGenerator) *Git
 	cfg.Type = config.GeneratorGitHub
 	cfg.Repo = "https://github.com/o/r"
 	cfg.CrdPath = "/config/crd/"
-	cfg.Prefix = "x"
-	c := &config.Config{LibName: "x", SpecGenerator: &cfg}
+	c := &config.Config{LibName: "x", Prefix: "x", SpecGenerator: &cfg}
 	config.SetDefaults(c)
 	g, err := NewGitHub(*c.SpecGenerator)
 	require.NoError(t, err)
@@ -118,12 +117,11 @@ func TestGithub_NoDedupeWithLimit(t *testing.T) {
 
 func TestGithub_ExplicitVersions(t *testing.T) {
 	srv := fakeGitHub(t)
-	g := newGen(t, srv, config.TargetGenerator{Versions: []string{"1.3.0"}, PatchDir: "custom"})
+	g := newGen(t, srv, config.TargetGenerator{Versions: []string{"1.3.0"}})
 	targets, err := g.Targets(context.Background())
 	require.NoError(t, err)
 	require.Len(t, targets, 1)
 	assert.Equal(t, "https://raw.example/o/r/v1.3.0/config/crd/a.yaml", targets[0].Crds[0])
-	assert.Equal(t, "custom", targets[0].PatchDir)
 }
 
 func TestGithub_NoMatchingVersions(t *testing.T) {

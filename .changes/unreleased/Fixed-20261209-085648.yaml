@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'The custom patches in `libs/` (k8s, crossplane, istio, knative-serving, kube-prometheus, ...) are applied again: their configs now set `patchDir`.'
+time: 2026-12-09T08:56:48.265132-05:00

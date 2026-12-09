@@ -63,23 +63,23 @@ func (m *multiImporter) Import(from, path string) (jsonnet.Contents, string, err
 	return m.file.Import(from, path)
 }
 
-func writeConfig(t *testing.T, cfg map[string]any) string {
+func writeConfig(t *testing.T, name string, cfg map[string]any) string {
 	t.Helper()
 	dir := t.TempDir()
 	data, err := json.Marshal(cfg)
 	require.NoError(t, err)
-	p := filepath.Join(dir, "config.json")
+	p := filepath.Join(dir, name+".libsonnet-gen.json")
 	require.NoError(t, os.WriteFile(p, data, 0o644))
 	return p
 }
 
 func TestGenerate_KubernetesCRDsWithPatches(t *testing.T) {
-	cfgPath := writeConfig(t, map[string]any{
-		"libName": "widgets",
+	cfgPath := writeConfig(t, "widgets", map[string]any{
+		"prefix":   `^com\.example\..*`,
+		"patchDir": testdata(t, "custom"),
 		"specs": []any{map[string]any{
-			"output": "1.0", "prefix": `^com\.example\..*`,
-			"crds":     []string{testdata(t, "widgets.crd.yaml")},
-			"patchDir": testdata(t, "custom"),
+			"output": "1.0",
+			"crds":   []string{testdata(t, "widgets.crd.yaml")},
 		}},
 	})
 	_, stderr, err := run(t, "generate", "--config", cfgPath)
@@ -133,8 +133,8 @@ func TestHelmCommand_LocalChart(t *testing.T) {
 }
 
 func TestGenerate_AllLibraryTypes(t *testing.T) {
-	cfgPath := writeConfig(t, map[string]any{
-		"type": "helm", "libName": "demo",
+	cfgPath := writeConfig(t, "demo", map[string]any{
+		"type":  "helm",
 		"specs": []any{map[string]any{"output": "0.1.0", "helm": map[string]any{"chart": testdata(t, "chart")}}},
 	})
 	_, stderr, err := run(t, "generate", "--config", cfgPath)
@@ -144,8 +144,8 @@ local v = import 'main.libsonnet';
 v.withReplicaCount(2) + v.image.withTag('1.0')`)
 	assert.Equal(t, map[string]any{"replicaCount": float64(2), "image": map[string]any{"tag": "1.0"}}, got)
 
-	cfgPath = writeConfig(t, map[string]any{
-		"type": "jsonschema", "libName": "s",
+	cfgPath = writeConfig(t, "s", map[string]any{
+		"type":  "jsonschema",
 		"specs": []any{map[string]any{"output": "v1", "schema": testdata(t, "schema.json")}},
 	})
 	_, stderr, err = run(t, "generate", "--config", cfgPath)
@@ -155,9 +155,17 @@ v.withReplicaCount(2) + v.image.withTag('1.0')`)
 }
 
 func TestGenerate_InvalidConfig(t *testing.T) {
-	cfgPath := writeConfig(t, map[string]any{"libName": "x", "specs": []any{map[string]any{"output": "1", "crdz": []string{}}}})
+	cfgPath := writeConfig(t, "x", map[string]any{"specs": []any{map[string]any{"output": "1", "crdz": []string{}}}})
 	_, _, err := run(t, "generate", "--config", cfgPath)
 	require.ErrorContains(t, err, "unknown field")
+
+	cfgPath = filepath.Join(t.TempDir(), "config.json")
+	require.NoError(t, os.WriteFile(cfgPath, []byte(`{"specs": [{"output": "1", "crds": ["a"]}]}`), 0o644))
+	_, _, err = run(t, "generate", "--config", cfgPath)
+	require.ErrorContains(t, err, "must be named <name>.libsonnet-gen.json")
+
+	_, _, err = run(t, "generate")
+	require.ErrorContains(t, err, "config")
 }
 
 func TestPasswordStdin(t *testing.T) {
