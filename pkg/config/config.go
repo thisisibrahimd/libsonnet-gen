@@ -214,10 +214,35 @@ func NameFromFile(file string) (string, error) {
 	if !ok || name == "" {
 		return "", xerrors.Messagef("config file %q must be named <name>%s", base, FileSuffix)
 	}
-	if !nameRe.MatchString(name) {
-		return "", xerrors.Messagef("library name %q (from %s) must start with a letter or digit and contain only letters, digits, '.', '_' and '-'", name, base)
+	if err := ValidateName(name); err != nil {
+		return "", xerrors.Messagef("%s (from %s)", err, base)
 	}
 	return name, nil
+}
+
+// ValidateName checks a library name: letters, digits, '.', '_' and '-',
+// starting with a letter or digit.
+func ValidateName(name string) error {
+	if !nameRe.MatchString(name) {
+		return xerrors.Messagef("library name %q must start with a letter or digit and contain only letters, digits, '.', '_' and '-'", name)
+	}
+	return nil
+}
+
+// ForTarget returns a single-target library of type typ named name, written
+// directly into dir. SetDefaults and Validate are applied.
+func ForTarget(typ, name, dir string, lib Config, t Target) (*Config, error) {
+	if err := ValidateName(name); err != nil {
+		return nil, err
+	}
+	lib.Type, lib.LibName, lib.Dir = typ, name, dir
+	t.Output = ""
+	lib.Specs = []Target{t}
+	SetDefaults(&lib)
+	if err := Validate(&lib); err != nil {
+		return nil, err
+	}
+	return &lib, nil
 }
 
 // Load reads, defaults and validates a single-library file. Unknown fields

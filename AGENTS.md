@@ -19,9 +19,10 @@ make release/notes PRERELEASE=alpha.1  # write .changes/<version>.md, then commi
 
 ## CLI
 - `libsonnet-gen generate --config <file> [versions...]` — any config `type` (kubernetes, jsonschema, openapi, helm)
-- `libsonnet-gen jsonschema --schema <path|url> [-o file]`
-- `libsonnet-gen openapi --spec <path|url> [--spec ...] [--include regex] [-o file]`
-- `libsonnet-gen helm --chart <name|oci://...|.tgz|dir> [--repo url|name] [--chart-version v] [--schema-mode auto|schema|infer|merge] [-o file]`
+- `libsonnet-gen generate <type> -o DIR [--name] [--description] [--patch-dir] [--extension-dir]` — one library from flags, written directly into DIR; same files as `--config` with a single target and no output. Flag names equal config keys.
+  - `kubernetes (--crds F... | --openapi F...) [--prefix re]`, `jsonschema --schema S`, `openapi --openapi S... [--include re]`
+  - `helm --chart <name|oci://...|.tgz|dir> [--repo url|name] [--version v] [--schema-mode auto|schema|infer|merge]` (+ helm auth flags)
+- Nothing is written to stdout.
 - `--debug`, `--log-format json`; logs go to stderr.
 - `generate --config` is required and must name `<name>.libsonnet-gen.json`; the file name is the library name. `output` and relative paths are relative to the config file's directory, not cwd.
 

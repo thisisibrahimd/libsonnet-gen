@@ -19,10 +19,8 @@ import (
 //
 // Subcommands:
 //
-//	generate    generate all versions of a library from <name>.libsonnet-gen.json
-//	jsonschema  generate a library from a JSON Schema
-//	openapi     generate a library from OpenAPI (2.0, 3.0, 3.1) schemas
-//	helm        generate a values library for a Helm chart
+//	generate             all versions of a library from <name>.libsonnet-gen.json
+//	generate <type>      one library from flags (kubernetes, jsonschema, openapi, helm)
 func NewRootCommand() *cli.Command {
 	return NewRootCommandWithIO(os.Stdin, os.Stdout, os.Stderr)
 }
@@ -51,9 +49,6 @@ func NewRootCommandWithIO(stdin io.Reader, stdout, stderr io.Writer) *cli.Comman
 		},
 		Commands: []*cli.Command{
 			generateCommand(st),
-			jsonschemaCommand(st),
-			openapiCommand(st),
-			helmCommand(st),
 		},
 	}
 }

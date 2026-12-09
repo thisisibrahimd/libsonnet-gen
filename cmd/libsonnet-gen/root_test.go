@@ -100,36 +100,99 @@ w.small('a') + w.spec.withUrl('u') + w.spec.withContainers([w.spec.containers.wi
 	require.ErrorContains(t, err, "unknown version")
 }
 
-func TestJSONSchemaCommand(t *testing.T) {
-	stdout, stderr, err := run(t, "--debug", "jsonschema", "--schema", testdata(t, "schema.json"))
-	require.NoError(t, err)
-	assert.Contains(t, stdout, "withName(name)")
-	assert.NotContains(t, stdout, "compiling JSON Schema", "logs never go to stdout")
-	assert.Contains(t, stderr, "DEBU compiling JSON Schema")
-
-	out := filepath.Join(t.TempDir(), "sub", "lib.libsonnet")
-	_, _, err = run(t, "jsonschema", "--schema", testdata(t, "schema.json"), "-o", out)
-	require.NoError(t, err)
-	assert.FileExists(t, out)
-
-	_, _, err = run(t, "--target", "jsonschema")
-	require.ErrorContains(t, err, "flag provided but not defined", "the legacy --target flag is gone")
-
-	_, _, err = run(t, "jsonschema", "--schema", testdata(t, "missing.json"))
-	require.Error(t, err)
+// readTree returns the files under dir by relative path, without library
+// files.
+func readTree(t *testing.T, dir string) map[string]string {
+	t.Helper()
+	files := map[string]string{}
+	require.NoError(t, filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() || strings.HasSuffix(p, ".libsonnet-gen.json") {
+			return err
+		}
+		data, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(dir, p)
+		files[rel] = string(data)
+		return err
+	}))
+	return files
 }
 
-func TestHelmCommand_LocalChart(t *testing.T) {
-	stdout, _, err := run(t, "helm", "--chart", testdata(t, "chart"))
-	require.NoError(t, err)
-	assert.Contains(t, stdout, "// Number of replicas")
-	assert.Contains(t, stdout, "withReplicaCount(replicaCount)")
-	assert.Contains(t, stdout, "withTag(tag)")
+// TestGenerateType_SameOutputAsConfig checks that generate <type> writes
+// exactly the files of generate --config with one target and no output.
+func TestGenerateType_SameOutputAsConfig(t *testing.T) {
+	tests := map[string]struct {
+		cfg   map[string]any
+		flags []string
+	}{
+		"kubernetes": {
+			cfg: map[string]any{
+				"prefix": `^com\.example\..*`, "patchDir": testdata(t, "custom"),
+				"specs": []any{map[string]any{"crds": []string{testdata(t, "widgets.crd.yaml")}}},
+			},
+			flags: []string{"kubernetes", "--crds", testdata(t, "widgets.crd.yaml"), "--prefix", `^com\.example\..*`, "--patch-dir", testdata(t, "custom")},
+		},
+		"jsonschema": {
+			cfg:   map[string]any{"type": "jsonschema", "description": "d", "specs": []any{map[string]any{"schema": testdata(t, "schema.json")}}},
+			flags: []string{"jsonschema", "--schema", "testdata/schema.json", "--description", "d"},
+		},
+		"openapi": {
+			cfg:   map[string]any{"type": "openapi", "include": "^Pet", "specs": []any{map[string]any{"openapi": testdata(t, "petstore.yaml")}}},
+			flags: []string{"openapi", "--openapi", testdata(t, "petstore.yaml"), "--include", "^Pet"},
+		},
+		"helm": {
+			cfg:   map[string]any{"type": "helm", "extensionDir": testdata(t, "custom"), "specs": []any{map[string]any{"helm": map[string]any{"chart": testdata(t, "chart"), "schemaMode": "infer"}}}},
+			flags: []string{"helm", "--chart", "testdata/chart", "--schema-mode", "infer", "--extension-dir", "testdata/custom"},
+		},
+	}
+	for typ, tt := range tests {
+		t.Run(typ, func(t *testing.T) {
+			cfgPath := writeConfig(t, "lib", tt.cfg)
+			_, stderr, err := run(t, "generate", "--config", cfgPath)
+			require.NoError(t, err, stderr)
 
-	_, _, err = run(t, "helm", "--chart", testdata(t, "chart"), "--schema-mode", "schema")
-	require.ErrorContains(t, err, "no values.schema.json")
-	_, _, err = run(t, "helm", "--chart", testdata(t, "chart"), "--cert-file", "x")
-	require.ErrorContains(t, err, "together")
+			out := filepath.Join(t.TempDir(), "lib")
+			stdout, stderr, err := run(t, append([]string{"generate"}, append(tt.flags, "-o", out)...)...)
+			require.NoError(t, err, stderr)
+			assert.Empty(t, stdout, "nothing is written to stdout")
+
+			want := readTree(t, filepath.Dir(cfgPath))
+			assert.Contains(t, want, "main.libsonnet")
+			assert.Equal(t, want, readTree(t, out))
+		})
+	}
+}
+
+func TestGenerateType(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "values")
+	stdout, stderr, err := run(t, "--debug", "generate", "helm", "--chart", testdata(t, "chart"), "-o", out)
+	require.NoError(t, err)
+	assert.Empty(t, stdout, "logs never go to stdout")
+	assert.Contains(t, stderr, "DEBU loaded chart")
+	got := evalFile(t, out, `(import 'main.libsonnet').withReplicaCount(2)`)
+	assert.Equal(t, map[string]any{"replicaCount": float64(2)}, got)
+
+	for _, tt := range []struct {
+		args []string
+		err  string
+	}{
+		{[]string{"generate", "helm", "--chart", testdata(t, "chart"), "-o", out, "--schema-mode", "schema"}, "no values.schema.json"},
+		{[]string{"generate", "helm", "--chart", testdata(t, "chart"), "-o", out, "--cert-file", "x"}, "together"},
+		{[]string{"generate", "helm", "--chart", "app", "--repo", "oci://r/charts", "-o", out}, "set chart to oci://"},
+		{[]string{"generate", "jsonschema", "--schema", testdata(t, "schema.json")}, `"output" not set`},
+		{[]string{"generate", "jsonschema", "--schema", testdata(t, "missing.json"), "-o", out}, "missing.json"},
+		{[]string{"generate", "jsonschema", "--schema", testdata(t, "schema.json"), "-o", out, "--name", "bad name"}, "library name"},
+		{[]string{"generate", "kubernetes", "-o", out}, "exactly one of --crds and --openapi"},
+		{[]string{"generate", "openapi", "--openapi", testdata(t, "petstore.yaml"), "--prefix", "x", "-o", out}, "flag provided but not defined"},
+		{[]string{"jsonschema", "--schema", testdata(t, "schema.json")}, "flag provided but not defined"},
+		{[]string{"helm", "--chart", testdata(t, "chart")}, "flag provided but not defined"},
+		{[]string{"--target", "jsonschema"}, "flag provided but not defined"},
+	} {
+		_, _, err := run(t, tt.args...)
+		require.ErrorContains(t, err, tt.err, tt.args)
+	}
 }
 
 func TestGenerate_AllLibraryTypes(t *testing.T) {
@@ -172,6 +235,6 @@ func TestPasswordStdin(t *testing.T) {
 	var out, errb bytes.Buffer
 	cmd := NewRootCommandWithIO(strings.NewReader("s3cret\n"), &out, &errb)
 	t.Setenv("HELM_CONFIG_HOME", t.TempDir())
-	err := cmd.Run(context.Background(), []string{"libsonnet-gen", "helm", "--chart", testdata(t, "chart"), "--password-stdin"})
+	err := cmd.Run(context.Background(), []string{"libsonnet-gen", "generate", "helm", "--chart", testdata(t, "chart"), "-o", t.TempDir(), "--password-stdin"})
 	require.ErrorContains(t, err, "requires --username")
 }

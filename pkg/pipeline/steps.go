@@ -55,13 +55,13 @@ func kubernetesStep(ctx context.Context, cfg *config.Config, t *config.Target, _
 
 func jsonSchemaStep(ctx context.Context, cfg *config.Config, t *config.Target, _ Options) (library.Files, error) {
 	slog.Info("generating library from JSON Schema", slog.String("version", t.Output), slog.String("schema", t.Schema))
-	return singleFile(JSONSchema(ctx, fetch.ResolvePath(cfg.Dir, t.Schema)))
+	return singleFile(jsonSchemaLibrary(ctx, fetch.ResolvePath(cfg.Dir, t.Schema)))
 }
 
 func openAPIStep(ctx context.Context, cfg *config.Config, t *config.Target, _ Options) (library.Files, error) {
 	locs := lo.Map(t.Openapi, func(o string, _ int) string { return fetch.ResolvePath(cfg.Dir, o) })
 	slog.Info("generating library from OpenAPI", slog.String("version", t.Output), slog.Any("documents", t.Openapi))
-	return singleFile(OpenAPI(ctx, locs, cfg.TargetInclude(t)))
+	return singleFile(openAPILibrary(ctx, locs, cfg.TargetInclude(t)))
 }
 
 func helmStep(ctx context.Context, cfg *config.Config, t *config.Target, opts Options) (library.Files, error) {
@@ -74,12 +74,12 @@ func helmStep(ctx context.Context, cfg *config.Config, t *config.Target, opts Op
 	if err != nil {
 		return nil, err
 	}
-	return singleFile(Helm(ctx, h, auth))
+	return singleFile(helmLibrary(ctx, h, auth))
 }
 
-// JSONSchema generates a library from a JSON Schema file or URL and returns
+// jsonSchemaLibrary generates a library from a JSON Schema file or URL and returns
 // the formatted Jsonnet.
-func JSONSchema(ctx context.Context, location string) (string, error) {
+func jsonSchemaLibrary(ctx context.Context, location string) (string, error) {
 	slog.Debug("compiling JSON Schema", slog.String("schema", fetch.Redact(location)))
 	sch, err := schema.Compile(ctx, location)
 	if err != nil {
@@ -88,9 +88,9 @@ func JSONSchema(ctx context.Context, location string) (string, error) {
 	return formatted(jsonschema.Library("", sch))
 }
 
-// OpenAPI generates a library with one entry per schema of the given OpenAPI
+// openAPILibrary generates a library with one entry per schema of the given OpenAPI
 // documents. include optionally filters schema names (regex).
-func OpenAPI(ctx context.Context, locations []string, include string) (string, error) {
+func openAPILibrary(ctx context.Context, locations []string, include string) (string, error) {
 	var re *regexp.Regexp
 	if include != "" {
 		var err error
@@ -109,8 +109,8 @@ func OpenAPI(ctx context.Context, locations []string, include string) (string, e
 	return formatted(jsonschema.Collection(schemas))
 }
 
-// Helm generates a values library for a chart.
-func Helm(ctx context.Context, chart config.HelmChart, auth credentials.Options) (string, error) {
+// helmLibrary generates a values library for a chart.
+func helmLibrary(ctx context.Context, chart config.HelmChart, auth credentials.Options) (string, error) {
 	c, err := helm.Load(ctx, helm.Source{Chart: chart.Chart, Repo: chart.Repo, Version: chart.Version}, auth)
 	if err != nil {
 		return "", err
