@@ -5,7 +5,7 @@ IFS=$'\n\t'
 INPUT_DIR=$1
 OUTPUT_DIR=$2
 
-CONFIG_FILE="${INPUT_DIR}/config.json"
+CONFIG_FILE="${INPUT_DIR}/$(basename "${INPUT_DIR}").libsonnet-gen.json"
 
 DOCS="${OUTPUT_DIR}/docs"
 

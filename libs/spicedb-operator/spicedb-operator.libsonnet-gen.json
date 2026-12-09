@@ -1,0 +1,12 @@
+{
+  "description": "spicedb-operator jsonnet library",
+  "prefix": "^com\\.authzed\\..*",
+  "specs": [
+    {
+      "output": "1.14.0",
+      "crds": [
+        "https://raw.githubusercontent.com/authzed/spicedb-operator/v1.14.0/config/crds/authzed.com_spicedbclusters.yaml"
+      ]
+    }
+  ]
+}

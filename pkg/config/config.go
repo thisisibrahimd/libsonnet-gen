@@ -1,4 +1,5 @@
-// Package config loads and validates libsonnet-gen config.json files.
+// Package config loads and validates single-library files,
+// <name>.libsonnet-gen.json.
 package config
 
 import (
@@ -37,6 +38,13 @@ const (
 	SchemaModeMerge  = "merge"
 )
 
+// FileSuffix ends the name of every single-library file: the library is
+// named after the rest of the file name (<name>.libsonnet-gen.json).
+const FileSuffix = ".libsonnet-gen.json"
+
+// nameRe matches valid library names.
+var nameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
+
 // DefaultIncludeVersions matches plain semantic version tags (optionally
 // prefixed with "v").
 const DefaultIncludeVersions = `^v?\d+\.\d+\.\d+$`
@@ -71,8 +79,8 @@ func (s *StringList) UnmarshalJSON(data []byte) error {
 // HelmChart identifies a Helm chart.
 //
 // Chart is either
-//   - a chart name, resolved through Repo (an HTTP(S) chart repository or an
-//     oci:// registry namespace),
+//   - a chart name, resolved through Repo (an HTTP(S) chart repository or
+//     the name of a repository added with `helm repo add`),
 //   - a full oci:// reference (oci://ghcr.io/org/charts/name),
 //   - a URL or path to a packaged chart (.tgz), or
 //   - a path to an unpacked chart directory.
@@ -106,26 +114,25 @@ type HelmAuth struct {
 
 // Target defines one library version to generate.
 type Target struct {
-	// Output is the sub directory (relative to outputDir) to write to,
-	// typically the version.
-	Output string `json:"output"`
+	// Output is the directory, relative to the config file's directory, to
+	// write to; typically the version. It may be empty for a config with a
+	// single target: the library is then written to the config's directory.
+	Output string `json:"output,omitempty"`
 
 	// kubernetes: CRD manifests (URLs or paths)
 	Crds []string `json:"crds,omitempty"`
 	// kubernetes / openapi: one or more OpenAPI v2/v3 documents (JSON or YAML)
 	Openapi StringList `json:"openapi,omitempty"`
-	// kubernetes: regex selecting definitions; openapi: regex selecting
-	// schema names
+	// kubernetes: regex selecting definitions; overrides the library prefix.
 	Prefix string `json:"prefix,omitempty"`
+	// openapi: regex selecting schema names; overrides the library include.
+	Include string `json:"include,omitempty"`
 
 	// jsonschema: path or URL of the JSON Schema
 	Schema string `json:"schema,omitempty"`
 
 	// helm: chart to generate values helpers for
 	Helm *HelmChart `json:"helm,omitempty"`
-
-	PatchDir     string `json:"patchDir,omitempty"`
-	ExtensionDir string `json:"extensionDir,omitempty"`
 }
 
 // TargetGenerator discovers targets automatically.
@@ -134,12 +141,12 @@ type TargetGenerator struct {
 	// versions from a Helm repository or OCI registry).
 	Type string `json:"type"`
 
-	// github: repository URL; helm: chart repository URL or oci:// namespace
-	Repo string `json:"repo"`
+	// github: repository URL; helm: chart repository URL or the name of a
+	// repository added with `helm repo add` (unset for oci:// charts)
+	Repo string `json:"repo,omitempty"`
 
 	// github
 	CrdPath    string `json:"crdPath,omitempty"`
-	Prefix     string `json:"prefix,omitempty"`
 	DedupeCrds *bool  `json:"dedupeCrds,omitempty"`
 
 	// helm
@@ -151,30 +158,75 @@ type TargetGenerator struct {
 	IncludeVersions string   `json:"includeVersions,omitempty"`
 	Versions        []string `json:"versions,omitempty"`
 	VersionPrefix   *string  `json:"versionPrefix,omitempty"`
-
-	// PatchDir and ExtensionDir are applied to every generated target.
-	PatchDir     string `json:"patchDir,omitempty"`
-	ExtensionDir string `json:"extensionDir,omitempty"`
 }
 
-// Config holds settings for this generator
+// Config describes one library, read from <name>.libsonnet-gen.json.
 type Config struct {
 	// Type of library: kubernetes (default), jsonschema, openapi or helm.
-	Type          string           `json:"type,omitempty"`
-	LibName       string           `json:"libName"`
-	Description   string           `json:"description,omitempty"`
-	OutputDir     string           `json:"outputDir,omitempty"`
-	Specs         []Target         `json:"specs"`
+	Type        string `json:"type,omitempty"`
+	Description string `json:"description,omitempty"`
+
+	// Prefix selects definitions (kubernetes) for every target.
+	Prefix string `json:"prefix,omitempty"`
+	// Include selects schema names (openapi) for every target.
+	Include string `json:"include,omitempty"`
+	// PatchDir holds .libsonnet patches merged into every target's
+	// main.libsonnet; ExtensionDir holds extensions copied to every target.
+	PatchDir     string `json:"patchDir,omitempty"`
+	ExtensionDir string `json:"extensionDir,omitempty"`
+
+	Specs         []Target         `json:"specs,omitempty"`
 	SpecGenerator *TargetGenerator `json:"specGenerator,omitempty"`
 
-	// Dir is the directory containing the config file. Relative paths in
-	// the config are resolved against it.
+	// LibName is the library name, taken from the file name.
+	LibName string `json:"-"`
+	// Dir is the directory containing the config file. Outputs and relative
+	// paths in the config are resolved against it.
 	Dir string `json:"-"`
 }
 
-// Load reads, defaults and validates a config file. Unknown fields are
-// rejected to catch typos.
+// TargetPrefix returns the definition prefix of t: its own, or the library's.
+func (c *Config) TargetPrefix(t *Target) string {
+	if t.Prefix != "" {
+		return t.Prefix
+	}
+	return c.Prefix
+}
+
+// TargetInclude returns the schema filter of t: its own, or the library's.
+func (c *Config) TargetInclude(t *Target) string {
+	if t.Include != "" {
+		return t.Include
+	}
+	return c.Include
+}
+
+// OutputDir returns the directory a target is written to.
+func (c *Config) OutputDir(t *Target) string {
+	return filepath.Join(c.Dir, t.Output)
+}
+
+// NameFromFile returns the library name of a single-library file, which must
+// be named <name>.libsonnet-gen.json.
+func NameFromFile(file string) (string, error) {
+	base := filepath.Base(file)
+	name, ok := strings.CutSuffix(base, FileSuffix)
+	if !ok || name == "" {
+		return "", xerrors.Messagef("config file %q must be named <name>%s", base, FileSuffix)
+	}
+	if !nameRe.MatchString(name) {
+		return "", xerrors.Messagef("library name %q (from %s) must start with a letter or digit and contain only letters, digits, '.', '_' and '-'", name, base)
+	}
+	return name, nil
+}
+
+// Load reads, defaults and validates a single-library file. Unknown fields
+// are rejected to catch typos.
 func Load(file string) (*Config, error) {
+	name, err := NameFromFile(file)
+	if err != nil {
+		return nil, err
+	}
 	data, err := os.ReadFile(file)
 	if err != nil {
 		return nil, xerrors.Newf("failed to read config file: %w", err)
@@ -184,17 +236,13 @@ func Load(file string) (*Config, error) {
 	if err != nil {
 		return nil, xerrors.Newf("%s: %w", file, err)
 	}
+	cfg.LibName = name
 
 	abs, err := filepath.Abs(file)
 	if err != nil {
 		return nil, err
 	}
 	cfg.Dir = filepath.Dir(abs)
-	// resolve output dir relative to config file's directory
-	if !filepath.IsAbs(cfg.OutputDir) {
-		cfg.OutputDir = filepath.Join(cfg.Dir, cfg.OutputDir)
-	}
-
 	return cfg, nil
 }
 
@@ -219,9 +267,6 @@ func Parse(data []byte) (*Config, error) {
 func SetDefaults(c *Config) {
 	if c.Type == "" {
 		c.Type = TypeKubernetes
-	}
-	if c.OutputDir == "" {
-		c.OutputDir = "."
 	}
 	if c.SpecGenerator != nil {
 		setGeneratorDefaults(c.SpecGenerator)
@@ -259,14 +304,12 @@ func Validate(c *Config) error {
 		errs = xerrors.Append(errs, xerrors.Messagef(format, args...))
 	}
 
-	if c.LibName == "" {
-		add("libName is required")
-	}
 	switch c.Type {
 	case TypeKubernetes, TypeJSONSchema, TypeOpenAPI, TypeHelm:
 	default:
 		add("type %q is invalid, must be one of kubernetes, jsonschema, openapi, helm", c.Type)
 	}
+	validateFilters("", c.Type, c.Prefix, c.Include, add)
 
 	if c.SpecGenerator != nil {
 		validateGenerator(c, add)
@@ -277,6 +320,9 @@ func Validate(c *Config) error {
 	outputs := map[string]int{}
 	for i, t := range c.Specs {
 		validateTarget(c.Type, i, t, add)
+		if t.Output == "" && len(c.Specs) > 1 {
+			add("specs[%d]: output may be empty only when there is a single target", i)
+		}
 		if prev, ok := outputs[t.Output]; ok && t.Output != "" {
 			add("specs[%d]: output %q is already used by specs[%d]", i, t.Output, prev)
 		}
@@ -286,18 +332,30 @@ func Validate(c *Config) error {
 	return errs
 }
 
-func validateTarget(typ string, i int, t Target, add func(string, ...any)) {
-	p := fmt.Sprintf("specs[%d]", i)
-	if t.Output == "" {
-		add("%s: output is required", p)
-	} else if filepath.IsAbs(t.Output) || strings.Contains(filepath.ToSlash(filepath.Clean(t.Output)), "..") {
-		add("%s: output %q must be a relative path inside outputDir", p, t.Output)
-	}
-	if t.Prefix != "" {
-		if _, err := regexp.Compile(t.Prefix); err != nil {
-			add("%s: prefix is not a valid regular expression: %v", p, err)
+// validateFilters checks prefix (kubernetes only) and include (openapi only).
+func validateFilters(p, typ, prefix, include string, add func(string, ...any)) {
+	if prefix != "" {
+		if typ != TypeKubernetes {
+			add("%sprefix is only supported for kubernetes libraries (use include for openapi)", p)
+		} else if _, err := regexp.Compile(prefix); err != nil {
+			add("%sprefix is not a valid regular expression: %v", p, err)
 		}
 	}
+	if include != "" {
+		if typ != TypeOpenAPI {
+			add("%sinclude is only supported for openapi libraries", p)
+		} else if _, err := regexp.Compile(include); err != nil {
+			add("%sinclude is not a valid regular expression: %v", p, err)
+		}
+	}
+}
+
+func validateTarget(typ string, i int, t Target, add func(string, ...any)) {
+	p := fmt.Sprintf("specs[%d]", i)
+	if t.Output != "" && (filepath.IsAbs(t.Output) || strings.Contains(filepath.ToSlash(filepath.Clean(t.Output)), "..")) {
+		add("%s: output %q must be a relative path inside the config file's directory", p, t.Output)
+	}
+	validateFilters(p+": ", typ, t.Prefix, t.Include, add)
 
 	set := map[string]bool{
 		"crds":    len(t.Crds) > 0,
@@ -340,8 +398,8 @@ func validateHelm(p string, h HelmChart, add func(string, ...any)) {
 		add("%s: schemaMode %q is invalid, must be one of auto, schema, infer, merge", p, h.SchemaMode)
 	}
 	if h.Repo != "" && strings.Contains(h.Repo, "://") {
-		if u, err := url.Parse(h.Repo); err != nil || (u.Scheme != "http" && u.Scheme != "https" && u.Scheme != "oci") {
-			add("%s: repo %q must be an http(s):// or oci:// URL, or the name of a repository added with `helm repo add`", p, h.Repo)
+		if u, err := url.Parse(h.Repo); err != nil || (u.Scheme != "http" && u.Scheme != "https") {
+			add("%s: repo %q must be an http(s):// URL or the name of a repository added with `helm repo add` (for OCI, set chart to oci://<registry>/<path>/<name>)", p, h.Repo)
 		}
 	}
 	if a := h.Auth; a != nil {
@@ -383,10 +441,8 @@ func validateGenerator(c *Config, add func(string, ...any)) {
 		if strings.Trim(g.CrdPath, "/") == "" {
 			add("%s: crdPath is required", p)
 		}
-		if g.Prefix == "" {
-			add("%s: prefix is required", p)
-		} else if _, err := regexp.Compile(g.Prefix); err != nil {
-			add("%s: prefix is not a valid regular expression: %v", p, err)
+		if c.Prefix == "" {
+			add("prefix is required with a github spec generator")
 		}
 	case GeneratorHelm:
 		if c.Type != TypeHelm {

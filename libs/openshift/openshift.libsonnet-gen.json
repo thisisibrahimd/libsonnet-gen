@@ -1,0 +1,34 @@
+{
+  "description": "openshift jsonnet library",
+  "prefix": "^com\\.github\\.openshift\\.api\\..*",
+  "specs": [
+    {
+      "output": "3.11.0",
+      "openapi": "https://raw.githubusercontent.com/openshift/origin/v3.11.0/api/swagger-spec/openshift-openapi-spec.json"
+    },
+    {
+      "output": "4.0",
+      "openapi": "https://raw.githubusercontent.com/openshift/origin/release-4.0/api/swagger-spec/openshift-openapi-spec.json"
+    },
+    {
+      "output": "4.1.0",
+      "openapi": "https://raw.githubusercontent.com/openshift/origin/v4.1.0/api/swagger-spec/openshift-openapi-spec.json"
+    },
+    {
+      "output": "4.2",
+      "openapi": "https://raw.githubusercontent.com/openshift/origin/release-4.2/api/swagger-spec/openshift-openapi-spec.json"
+    },
+    {
+      "output": "4.3",
+      "openapi": "https://raw.githubusercontent.com/openshift/origin/release-4.3/api/swagger-spec/openshift-openapi-spec.json"
+    },
+    {
+      "output": "4.4",
+      "openapi": "https://raw.githubusercontent.com/openshift/origin/release-4.4/api/swagger-spec/openshift-openapi-spec.json"
+    },
+    {
+      "output": "4.5",
+      "openapi": "https://raw.githubusercontent.com/openshift/origin/release-4.5/api/swagger-spec/openshift-openapi-spec.json"
+    }
+  ]
+}

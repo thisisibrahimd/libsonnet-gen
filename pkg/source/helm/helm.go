@@ -25,21 +25,25 @@ type Source struct {
 	// of a .tgz archive, or a path to a chart directory.
 	Chart string
 	// Repo is a chart repository URL, the name of a repository added with
-	// `helm repo add`, or an oci:// registry namespace.
+	// `helm repo add`; never an oci:// reference.
 	Repo string
 	// Version is the chart version; empty selects the latest stable one.
 	Version string
 }
 
-// ociRef returns the OCI reference of src, if it lives in a registry.
+// ociRef returns the OCI reference of src, if it lives in a registry. OCI
+// charts are always written as chart: oci://<registry>/<path>/<name>.
 func (src Source) ociRef() (string, bool) {
-	switch {
-	case isOCI(src.Chart):
-		return src.Chart, true
-	case isOCI(src.Repo):
-		return strings.TrimSuffix(src.Repo, "/") + "/" + src.Chart, true
+	return src.Chart, isOCI(src.Chart)
+}
+
+// checkRepo rejects an oci:// repo: OCI charts set the full reference as the
+// chart instead.
+func checkRepo(r string) error {
+	if isOCI(r) {
+		return xerrors.Messagef("repo %q is an OCI reference: set chart to oci://<registry>/<path>/<name> and leave repo empty", r)
 	}
-	return "", false
+	return nil
 }
 
 func isOCI(s string) bool { return strings.HasPrefix(s, "oci://") }
@@ -67,6 +71,9 @@ func localDir(src Source) (string, bool) {
 // Fetch returns the packaged chart archive for src. src must not be a chart
 // directory.
 func Fetch(ctx context.Context, src Source, opts credentials.Options) ([]byte, error) {
+	if err := checkRepo(src.Repo); err != nil {
+		return nil, err
+	}
 	if ref, ok := src.ociRef(); ok {
 		return pullOCI(ctx, ref, src.Version, opts)
 	}
@@ -118,9 +125,12 @@ func fetchFromRepo(ctx context.Context, src Source, opts credentials.Options) ([
 }
 
 // ListVersions lists the versions of a chart, newest first. repo is a chart
-// repository URL or name, or an oci:// namespace; chart may also be a full
+// repository URL or name (never oci://); chart may instead be a full
 // oci:// reference (with an empty repo).
 func ListVersions(ctx context.Context, repoName, name string, opts credentials.Options) ([]string, error) {
+	if err := checkRepo(repoName); err != nil {
+		return nil, err
+	}
 	if reference, ok := (Source{Chart: name, Repo: repoName}).ociRef(); ok {
 		ref, err := registry.ParseRef(reference, "")
 		if err != nil {

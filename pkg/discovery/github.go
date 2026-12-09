@@ -26,8 +26,6 @@ type GitHub struct {
 	DedupeCrds      bool
 	Versions        []string
 	VersionPrefix   string
-	PatchDir        string
-	ExtensionDir    string
 
 	// APIBaseURL and RawBaseURL default to api.github.com and
 	// raw.githubusercontent.com; overridable for tests / GitHub Enterprise.
@@ -56,8 +54,6 @@ func NewGitHub(cfg config.TargetGenerator) (*GitHub, error) {
 		DedupeCrds:      true,
 		Versions:        cfg.Versions,
 		VersionPrefix:   "v",
-		PatchDir:        cfg.PatchDir,
-		ExtensionDir:    cfg.ExtensionDir,
 		APIBaseURL:      "https://api.github.com",
 		RawBaseURL:      "https://raw.githubusercontent.com",
 		Client:          fetch.Default(),
@@ -221,10 +217,8 @@ func (tg *GitHub) buildSpecForVersion(ctx context.Context, v versionInfo) (confi
 	slog.Debug("found CRD files", slog.String("version", v.name), slog.Int("count", len(crdURLs)))
 
 	return config.Target{
-		Output:       v.output,
-		Crds:         crdURLs,
-		PatchDir:     tg.PatchDir,
-		ExtensionDir: tg.ExtensionDir,
+		Output: v.output,
+		Crds:   crdURLs,
 	}, nil
 }
 

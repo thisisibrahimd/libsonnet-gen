@@ -27,10 +27,7 @@ import (
 )
 
 func kubernetesStep(ctx context.Context, cfg *config.Config, t *config.Target, _ Options) (library.Files, error) {
-	prefix := t.Prefix
-	if prefix == "" && cfg.SpecGenerator != nil {
-		prefix = cfg.SpecGenerator.Prefix
-	}
+	prefix := cfg.TargetPrefix(t)
 
 	defs := make(swagger.Definitions)
 	load := func(loader swagger.Loader, kind string, locations []string) error {
@@ -64,7 +61,7 @@ func jsonSchemaStep(ctx context.Context, cfg *config.Config, t *config.Target, _
 func openAPIStep(ctx context.Context, cfg *config.Config, t *config.Target, _ Options) (library.Files, error) {
 	locs := lo.Map(t.Openapi, func(o string, _ int) string { return fetch.ResolvePath(cfg.Dir, o) })
 	slog.Info("generating library from OpenAPI", slog.String("version", t.Output), slog.Any("documents", t.Openapi))
-	return singleFile(OpenAPI(ctx, locs, t.Prefix))
+	return singleFile(OpenAPI(ctx, locs, cfg.TargetInclude(t)))
 }
 
 func helmStep(ctx context.Context, cfg *config.Config, t *config.Target, opts Options) (library.Files, error) {

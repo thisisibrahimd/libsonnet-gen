@@ -1,0 +1,30 @@
+{
+  "description": "milvus-operator jsonnet library",
+  "prefix": "^io\\.milvus\\..*",
+  "specs": [
+    {
+      "output": "0.9.11",
+      "crds": [
+        "https://raw.githubusercontent.com/zilliztech/milvus-operator/v0.9.11/config/crd/bases/milvus.io_milvusclusters.yaml",
+        "https://raw.githubusercontent.com/zilliztech/milvus-operator/v0.9.11/config/crd/bases/milvus.io_milvuses.yaml",
+        "https://raw.githubusercontent.com/zilliztech/milvus-operator/v0.9.11/config/crd/bases/milvus.io_milvusupgrades.yaml"
+      ]
+    },
+    {
+      "output": "1.0.0",
+      "crds": [
+        "https://raw.githubusercontent.com/zilliztech/milvus-operator/v1.0.0/config/crd/bases/milvus.io_milvusclusters.yaml",
+        "https://raw.githubusercontent.com/zilliztech/milvus-operator/v1.0.0/config/crd/bases/milvus.io_milvuses.yaml",
+        "https://raw.githubusercontent.com/zilliztech/milvus-operator/v1.0.0/config/crd/bases/milvus.io_milvusupgrades.yaml"
+      ]
+    },
+    {
+      "output": "1.0.7",
+      "crds": [
+        "https://raw.githubusercontent.com/zilliztech/milvus-operator/v1.0.7/config/crd/bases/milvus.io_milvusclusters.yaml",
+        "https://raw.githubusercontent.com/zilliztech/milvus-operator/v1.0.7/config/crd/bases/milvus.io_milvuses.yaml",
+        "https://raw.githubusercontent.com/zilliztech/milvus-operator/v1.0.7/config/crd/bases/milvus.io_milvusupgrades.yaml"
+      ]
+    }
+  ]
+}

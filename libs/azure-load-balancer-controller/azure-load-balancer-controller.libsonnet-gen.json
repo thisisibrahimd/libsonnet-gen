@@ -1,0 +1,12 @@
+{
+  "description": "azure-load-balancer-controller jsonnet library",
+  "prefix": "^io\\.azure\\.networking\\.alb\\..*",
+  "specs": [
+    {
+      "output": "1.9",
+      "crds": [
+        "crds/1.9/crds.yaml"
+      ]
+    }
+  ]
+}

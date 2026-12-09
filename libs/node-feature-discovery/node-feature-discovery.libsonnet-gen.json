@@ -1,0 +1,30 @@
+{
+  "description": "node-feature-discovery jsonnet library",
+  "prefix": "^io\\.k8s-sigs\\.nfd\\..*",
+  "specs": [
+    {
+      "output": "0.15.7",
+      "crds": [
+        "https://raw.githubusercontent.com/kubernetes-sigs/node-feature-discovery/refs/tags/v0.15.7/deployment/base/nfd-crds/nfd-api-crds.yaml"
+      ]
+    },
+    {
+      "output": "0.16.9",
+      "crds": [
+        "https://raw.githubusercontent.com/kubernetes-sigs/node-feature-discovery/refs/tags/v0.16.9/deployment/base/nfd-crds/nfd-api-crds.yaml"
+      ]
+    },
+    {
+      "output": "0.17.4",
+      "crds": [
+        "https://raw.githubusercontent.com/kubernetes-sigs/node-feature-discovery/refs/tags/v0.17.4/deployment/base/nfd-crds/nfd-api-crds.yaml"
+      ]
+    },
+    {
+      "output": "0.18.3",
+      "crds": [
+        "https://raw.githubusercontent.com/kubernetes-sigs/node-feature-discovery/refs/tags/v0.18.3/deployment/base/nfd-crds/nfd-api-crds.yaml"
+      ]
+    }
+  ]
+}

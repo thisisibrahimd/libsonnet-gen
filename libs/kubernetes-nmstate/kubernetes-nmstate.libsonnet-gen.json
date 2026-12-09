@@ -1,0 +1,36 @@
+{
+  "description": "kubernetes-nmstate jsonnet library",
+  "prefix": "^io\\.nmstate\\..*",
+  "specs": [
+    {
+      "output": "0.74.0",
+      "crds": [
+        "https://github.com/nmstate/kubernetes-nmstate/releases/download/v0.74.0/nmstate.io_nmstates.yaml"
+      ]
+    },
+    {
+      "output": "0.73.0",
+      "crds": [
+        "https://github.com/nmstate/kubernetes-nmstate/releases/download/v0.73.0/nmstate.io_nmstates.yaml"
+      ]
+    },
+    {
+      "output": "0.72.0",
+      "crds": [
+        "https://github.com/nmstate/kubernetes-nmstate/releases/download/v0.72.0/nmstate.io_nmstates.yaml"
+      ]
+    },
+    {
+      "output": "0.71.0",
+      "crds": [
+        "https://github.com/nmstate/kubernetes-nmstate/releases/download/v0.71.0/nmstate.io_nmstates.yaml"
+      ]
+    },
+    {
+      "output": "0.70.1",
+      "crds": [
+        "https://github.com/nmstate/kubernetes-nmstate/releases/download/v0.70.1/nmstate.io_nmstates.yaml"
+      ]
+    }
+  ]
+}

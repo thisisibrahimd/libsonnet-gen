@@ -1,0 +1,30 @@
+{
+  "description": "argo-cd jsonnet library",
+  "prefix": "^io\\.argoproj\\..*",
+  "specs": [
+    {
+      "output": "3.0.20",
+      "crds": [
+        "https://raw.githubusercontent.com/argoproj/argo-cd/v3.0.20/manifests/crds/application-crd.yaml",
+        "https://raw.githubusercontent.com/argoproj/argo-cd/v3.0.20/manifests/crds/appproject-crd.yaml",
+        "https://raw.githubusercontent.com/argoproj/argo-cd/v3.0.20/manifests/crds/applicationset-crd.yaml"
+      ]
+    },
+    {
+      "output": "3.1.11",
+      "crds": [
+        "https://raw.githubusercontent.com/argoproj/argo-cd/v3.1.11/manifests/crds/application-crd.yaml",
+        "https://raw.githubusercontent.com/argoproj/argo-cd/v3.1.11/manifests/crds/appproject-crd.yaml",
+        "https://raw.githubusercontent.com/argoproj/argo-cd/v3.1.11/manifests/crds/applicationset-crd.yaml"
+      ]
+    },
+    {
+      "output": "3.2.5",
+      "crds": [
+        "https://raw.githubusercontent.com/argoproj/argo-cd/v3.2.5/manifests/crds/application-crd.yaml",
+        "https://raw.githubusercontent.com/argoproj/argo-cd/v3.2.5/manifests/crds/appproject-crd.yaml",
+        "https://raw.githubusercontent.com/argoproj/argo-cd/v3.2.5/manifests/crds/applicationset-crd.yaml"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "description": "cert-manager jsonnet library",
+  "prefix": "^io\\.cert-manager\\..*",
+  "specs": [
+    {
+      "output": "1.19.1",
+      "crds": [
+        "https://github.com/cert-manager/cert-manager/releases/download/v1.19.1/cert-manager.crds.yaml"
+      ]
+    },
+    {
+      "output": "1.18.3",
+      "crds": [
+        "https://github.com/cert-manager/cert-manager/releases/download/v1.18.3/cert-manager.crds.yaml"
+      ]
+    },
+    {
+      "output": "1.17.3",
+      "crds": [
+        "https://github.com/cert-manager/cert-manager/releases/download/v1.17.3/cert-manager.crds.yaml"
+      ]
+    }
+  ]
+}

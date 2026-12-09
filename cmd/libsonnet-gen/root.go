@@ -19,7 +19,7 @@ import (
 //
 // Subcommands:
 //
-//	generate    generate all versions of a library from config.json
+//	generate    generate all versions of a library from <name>.libsonnet-gen.json
 //	jsonschema  generate a library from a JSON Schema
 //	openapi     generate a library from OpenAPI (2.0, 3.0, 3.1) schemas
 //	helm        generate a values library for a Helm chart

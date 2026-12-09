@@ -1,0 +1,12 @@
+{
+  "description": "harbor-operator jsonnet library",
+  "prefix": "^io\\.goharbor\\..*",
+  "specs": [
+    {
+      "output": "1.3.0",
+      "crds": [
+        "https://raw.githubusercontent.com/goharbor/harbor-operator/v1.3.0/manifests/cluster/deployment.yaml"
+      ]
+    }
+  ]
+}

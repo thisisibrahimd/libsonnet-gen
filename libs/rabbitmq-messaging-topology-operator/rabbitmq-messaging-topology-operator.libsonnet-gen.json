@@ -1,0 +1,54 @@
+{
+  "description": "rabbitmq-messaging-topology-operator jsonnet library",
+  "prefix": "^com\\.rabbitmq\\..*",
+  "specs": [
+    {
+      "output": "1.8.0",
+      "crds": [
+        "https://github.com/rabbitmq/messaging-topology-operator/releases/download/v1.8.0/messaging-topology-operator.yaml"
+      ]
+    },
+    {
+      "output": "1.9.0",
+      "crds": [
+        "https://github.com/rabbitmq/messaging-topology-operator/releases/download/v1.9.0/messaging-topology-operator.yaml"
+      ]
+    },
+    {
+      "output": "1.10.0",
+      "crds": [
+        "https://github.com/rabbitmq/messaging-topology-operator/releases/download/v1.10.0/messaging-topology-operator.yaml"
+      ]
+    },
+    {
+      "output": "1.11.0",
+      "crds": [
+        "https://github.com/rabbitmq/messaging-topology-operator/releases/download/v1.11.0/messaging-topology-operator.yaml"
+      ]
+    },
+    {
+      "output": "1.12.0",
+      "crds": [
+        "https://github.com/rabbitmq/messaging-topology-operator/releases/download/v1.12.0/messaging-topology-operator.yaml"
+      ]
+    },
+    {
+      "output": "1.13.0",
+      "crds": [
+        "https://github.com/rabbitmq/messaging-topology-operator/releases/download/v1.13.0/messaging-topology-operator.yaml"
+      ]
+    },
+    {
+      "output": "1.14.0",
+      "crds": [
+        "https://github.com/rabbitmq/messaging-topology-operator/releases/download/v1.14.0/messaging-topology-operator.yaml"
+      ]
+    },
+    {
+      "output": "1.16.0",
+      "crds": [
+        "https://github.com/rabbitmq/messaging-topology-operator/releases/download/v1.16.0/messaging-topology-operator.yaml"
+      ]
+    }
+  ]
+}

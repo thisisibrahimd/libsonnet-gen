@@ -1,0 +1,88 @@
+{
+  "description": "kubevela jsonnet library",
+  "prefix": "^dev\\.oam\\..*",
+  "specs": [
+    {
+      "output": "1.4.14",
+      "crds": [
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.4.14/charts/vela-core/crds/core.oam.dev_applicationrevisions.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.4.14/charts/vela-core/crds/core.oam.dev_applications.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.4.14/charts/vela-core/crds/core.oam.dev_componentdefinitions.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.4.14/charts/vela-core/crds/core.oam.dev_definitionrevisions.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.4.14/charts/vela-core/crds/core.oam.dev_envbindings.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.4.14/charts/vela-core/crds/core.oam.dev_healthscopes.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.4.14/charts/vela-core/crds/core.oam.dev_manualscalertraits.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.4.14/charts/vela-core/crds/core.oam.dev_policies.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.4.14/charts/vela-core/crds/core.oam.dev_policydefinitions.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.4.14/charts/vela-core/crds/core.oam.dev_resourcetrackers.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.4.14/charts/vela-core/crds/core.oam.dev_scopedefinitions.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.4.14/charts/vela-core/crds/core.oam.dev_traitdefinitions.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.4.14/charts/vela-core/crds/core.oam.dev_workflows.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.4.14/charts/vela-core/crds/core.oam.dev_workflowstepdefinitions.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.4.14/charts/vela-core/crds/core.oam.dev_workloaddefinitions.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.4.14/charts/vela-core/crds/standard.oam.dev_rollouts.yaml"
+      ]
+    },
+    {
+      "output": "1.5.10",
+      "crds": [
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.5.10/charts/vela-core/crds/core.oam.dev_applicationrevisions.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.5.10/charts/vela-core/crds/core.oam.dev_applications.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.5.10/charts/vela-core/crds/core.oam.dev_componentdefinitions.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.5.10/charts/vela-core/crds/core.oam.dev_definitionrevisions.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.5.10/charts/vela-core/crds/core.oam.dev_envbindings.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.5.10/charts/vela-core/crds/core.oam.dev_healthscopes.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.5.10/charts/vela-core/crds/core.oam.dev_manualscalertraits.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.5.10/charts/vela-core/crds/core.oam.dev_policies.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.5.10/charts/vela-core/crds/core.oam.dev_policydefinitions.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.5.10/charts/vela-core/crds/core.oam.dev_resourcetrackers.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.5.10/charts/vela-core/crds/core.oam.dev_scopedefinitions.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.5.10/charts/vela-core/crds/core.oam.dev_traitdefinitions.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.5.10/charts/vela-core/crds/core.oam.dev_workflows.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.5.10/charts/vela-core/crds/core.oam.dev_workflowstepdefinitions.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.5.10/charts/vela-core/crds/core.oam.dev_workloaddefinitions.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.5.10/charts/vela-core/crds/standard.oam.dev_rollouts.yaml"
+      ]
+    },
+    {
+      "output": "1.6.7",
+      "crds": [
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.6.7/charts/vela-core/crds/core.oam.dev_applicationrevisions.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.6.7/charts/vela-core/crds/core.oam.dev_applications.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.6.7/charts/vela-core/crds/core.oam.dev_componentdefinitions.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.6.7/charts/vela-core/crds/core.oam.dev_definitionrevisions.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.6.7/charts/vela-core/crds/core.oam.dev_envbindings.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.6.7/charts/vela-core/crds/core.oam.dev_healthscopes.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.6.7/charts/vela-core/crds/core.oam.dev_policies.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.6.7/charts/vela-core/crds/core.oam.dev_policydefinitions.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.6.7/charts/vela-core/crds/core.oam.dev_resourcetrackers.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.6.7/charts/vela-core/crds/core.oam.dev_scopedefinitions.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.6.7/charts/vela-core/crds/core.oam.dev_traitdefinitions.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.6.7/charts/vela-core/crds/core.oam.dev_workflows.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.6.7/charts/vela-core/crds/core.oam.dev_workflowstepdefinitions.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.6.7/charts/vela-core/crds/core.oam.dev_workloaddefinitions.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.6.7/charts/vela-core/crds/standard.oam.dev_rollouts.yaml"
+      ]
+    },
+    {
+      "output": "1.7.0",
+      "crds": [
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.7.0/charts/vela-core/crds/core.oam.dev_applicationrevisions.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.7.0/charts/vela-core/crds/core.oam.dev_applications.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.7.0/charts/vela-core/crds/core.oam.dev_componentdefinitions.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.7.0/charts/vela-core/crds/core.oam.dev_definitionrevisions.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.7.0/charts/vela-core/crds/core.oam.dev_envbindings.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.7.0/charts/vela-core/crds/core.oam.dev_healthscopes.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.7.0/charts/vela-core/crds/core.oam.dev_policies.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.7.0/charts/vela-core/crds/core.oam.dev_policydefinitions.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.7.0/charts/vela-core/crds/core.oam.dev_resourcetrackers.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.7.0/charts/vela-core/crds/core.oam.dev_scopedefinitions.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.7.0/charts/vela-core/crds/core.oam.dev_traitdefinitions.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.7.0/charts/vela-core/crds/core.oam.dev_workflows.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.7.0/charts/vela-core/crds/core.oam.dev_workflowstepdefinitions.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.7.0/charts/vela-core/crds/core.oam.dev_workloaddefinitions.yaml",
+        "https://raw.githubusercontent.com/kubevela/kubevela/v1.7.0/charts/vela-core/crds/standard.oam.dev_rollouts.yaml"
+      ]
+    }
+  ]
+}
