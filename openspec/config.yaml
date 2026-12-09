@@ -1,5 +1,12 @@
 schema: spec-driven
 
+context: |
+  Before v1.0.0, breaking changes are accepted: no backwards-compatibility or legacy modes.
+  Every user-facing change needs a changie note (.changes/unreleased), enforced by CI.
+  No test may use the network; use httptest servers and testdata.
+  Specs describe observable behavior (flags, files, output, error messages), not packages.
+  Keep each requirement's text under 500 characters (openspec validate --strict).
+
 # Project context (optional)
 # Add only constraints that should guide OpenSpec artifacts and workflows.
 # Include constraints an agent cannot infer by reading the code.
