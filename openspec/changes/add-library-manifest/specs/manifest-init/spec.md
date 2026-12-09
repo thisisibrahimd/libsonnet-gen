@@ -17,18 +17,11 @@
 - **WHEN** `init` runs in two different empty directories
 - **THEN** the two manifests are byte-identical
 
-### Requirement: Hidden manifest option
-`libsonnet-gen init --hidden` SHALL write `.libsonnet-gen.json` instead.
-
-#### Scenario: Hidden file
-- **WHEN** `libsonnet-gen init --hidden` runs in a directory without a manifest
-- **THEN** `.libsonnet-gen.json` is created, and `libsonnet-gen.json` is not
-
 ### Requirement: Never overwrite a manifest
-`init` MUST NOT modify or replace an existing manifest under either name. It fails instead, and exits non-zero.
+`init` MUST NOT modify or replace an existing `libsonnet-gen.json`. It fails instead, and exits non-zero.
 
 #### Scenario: Manifest exists
-- **WHEN** `libsonnet-gen init` runs in a directory that already contains `libsonnet-gen.json` or `.libsonnet-gen.json`
+- **WHEN** `libsonnet-gen init` runs in a directory that already contains `libsonnet-gen.json`
 - **THEN** the command fails with an error naming the existing file, and the file is unchanged
 
 #### Scenario: Manifest in a parent directory

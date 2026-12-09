@@ -7,7 +7,7 @@
 ## ADDED Requirements
 
 ### Requirement: Lock file location
-The lock SHALL be written as `libsonnet-gen.lock` in the project root, whether the manifest is named `libsonnet-gen.json` or `.libsonnet-gen.json`. It is meant to be committed.
+The lock SHALL be written as `libsonnet-gen.lock` next to `libsonnet-gen.json`, in the project root. It is meant to be committed.
 
 #### Scenario: First install
 - **WHEN** `install` succeeds in a project without a lock
@@ -15,7 +15,7 @@ The lock SHALL be written as `libsonnet-gen.lock` in the project root, whether t
 
 ### Requirement: Lock contents
 For each library, the lock SHALL record:
-- its `path`;
+- its `output`;
 - a digest of its inputs;
 - each generated version, with its output directory, its pinned source version (discovered tag, or resolved chart version) where there is one, the sha256 digest of every source it fetched, keyed by redacted URL, and a digest of its generated files.
 

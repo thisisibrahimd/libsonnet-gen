@@ -2,12 +2,12 @@
 
 ## Purpose
 
-`libsonnet-gen install` generates every library declared in the manifest into its declared path. It keeps the generated files, the manifest and the lock file in sync, both locally and in automation.
+`libsonnet-gen install` generates every library declared in the manifest into its declared `output`. It keeps the generated files, the manifest and the lock file in sync, both locally and in automation.
 
 ## ADDED Requirements
 
 ### Requirement: Install all libraries
-`libsonnet-gen install` SHALL generate every version of every library in the manifest into the library's `path`. It creates missing directories, and it SHALL NOT need or read any per-library `config.json`.
+`libsonnet-gen install` SHALL generate every version of every library in the manifest into the library's `output`. It creates missing directories, and it SHALL NOT need or read any per-library `<name>.libsonnet-gen.json`.
 
 #### Scenario: Fresh checkout
 - **WHEN** a manifest declares libraries `k8s` (path `lib/k8s`) and `redis` (path `lib/redis`), neither directory exists, and `install` runs
@@ -15,7 +15,7 @@
 
 #### Scenario: Generated files match generate
 - **WHEN** a library is installed from the manifest
-- **THEN** its files are byte-identical to what `libsonnet-gen generate` produces from the equivalent `config.json`
+- **THEN** its files are byte-identical to what `libsonnet-gen generate --config` produces from the equivalent `<name>.libsonnet-gen.json`
 
 ### Requirement: Skip up-to-date libraries
 `install` SHALL skip a library, without network access, when three things match the lock: the library's inputs (its manifest entry, the contents of its patch and extension directories, and the generator version), its pinned versions, and the digest of its generated files on disk.

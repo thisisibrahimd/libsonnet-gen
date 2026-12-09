@@ -14,7 +14,7 @@
 - **THEN** it exits 0 and logs that the manifest is valid, with the number of libraries
 
 #### Scenario: Invalid manifest
-- **WHEN** the manifest has an entry without `path`
+- **WHEN** the manifest has an entry without `output`
 - **THEN** it exits non-zero and reports the problem
 
 #### Scenario: Explicit file
@@ -26,10 +26,10 @@
 - **THEN** it exits non-zero with an error that suggests `libsonnet-gen init`
 
 ### Requirement: Same rules as install
-`validate` SHALL accept a manifest exactly when `install` would accept it before doing any work. This covers JSON syntax, unknown fields, per-library rules, cross-library rules (path overlap, names) and regular expressions that must compile. No rule MAY exist in only one of the two commands.
+`validate` SHALL accept a manifest exactly when `install` would accept it before doing any work. This covers JSON syntax, unknown fields, per-library rules, cross-library rules (output overlap, names) and regular expressions that must compile. No rule MAY exist in only one of the two commands.
 
 #### Scenario: Cross-library rule
-- **WHEN** two libraries have overlapping paths
+- **WHEN** two libraries have overlapping outputs
 - **THEN** `validate` fails, naming both libraries, just as `install` would
 
 #### Scenario: Invalid regular expression
@@ -40,7 +40,7 @@
 `validate` SHALL report all problems in one run. Each problem SHALL give its location as a JSON path into the manifest (for example `libraries.redis.helm.auth.usernameEnv`). JSON syntax errors SHALL give the line and column.
 
 #### Scenario: Several problems
-- **WHEN** one library has an unknown field and another has `path` `../x`
+- **WHEN** one library has an unknown field and another has `output` `../x`
 - **THEN** both problems are reported, each with its JSON path, in one run
 
 #### Scenario: Syntax error

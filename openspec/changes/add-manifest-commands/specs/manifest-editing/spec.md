@@ -2,7 +2,7 @@
 
 ## Purpose
 
-How `add`, `remove` and `update --bump` write the manifest: minimal, format-preserving and atomic edits.
+How `add`, `remove` and `update` write the manifest: minimal, format-preserving and atomic edits.
 
 ## ADDED Requirements
 
@@ -32,8 +32,8 @@ The edited manifest SHALL be validated with the same rules as `validate` before 
 - **THEN** the manifest is either the old file or the new one
 
 ### Requirement: Same manifest discovery
-Editing commands SHALL find the manifest like `install`: either file name, the parent-directory search, and `--manifest`.
+Editing commands SHALL find the manifest like `install`: `libsonnet-gen.json` in the current or a parent directory, or `--manifest`. They MUST NOT edit a `<name>.libsonnet-gen.json` library file.
 
-#### Scenario: Hidden manifest
-- **WHEN** the project uses `.libsonnet-gen.json`
-- **THEN** `add` edits `.libsonnet-gen.json`
+#### Scenario: Library file next to the manifest
+- **WHEN** the current directory has `k8s.libsonnet-gen.json` and the project root has `libsonnet-gen.json`
+- **THEN** `add` edits the root `libsonnet-gen.json` and leaves `k8s.libsonnet-gen.json` unchanged

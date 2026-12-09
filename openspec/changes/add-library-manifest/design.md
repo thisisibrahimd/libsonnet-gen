@@ -5,17 +5,17 @@
 See proposal.md, "Why". Current state:
 
 - **Configuration and orchestration.**
-  - `pkg/config` loads one `config.json` per library, with `outputDir` resolved against the config's directory.
+  - `pkg/config` loads one `<name>.libsonnet-gen.json` per library; the file name is the library name, and `output` and relative paths resolve against the file's directory.
   - `pkg/pipeline.FromConfig` discovers targets (`pkg/discovery`), runs one step per target, and writes each version with `writer.WriteDir`.
   - `WriteDir` formats every file before deleting the generator-owned entries (`library.Entries()`) and writing.
 - **Fetching.** Remote inputs are fetched through `pkg/source/fetch.Client`. This includes OCI and Helm repositories, whose clients are built from `credentials.Options.Client()`.
 - **Discovery.** It already accepts an explicit version list (`TargetGenerator.Versions`), which skips listing tags.
-- **Driving use case.** This repository has 98 `libs/*/config.json` files. Each is regenerated with `make libs/<name>`, and nothing detects drift. One manifest, `install --check` in CI, and a scheduled `install --refresh` that opens a pull request should replace that workflow. The migration itself is not part of this change, but the design must not block it.
+- **Driving use case.** This repository has 98 `libs/*/*.libsonnet-gen.json` files. Each is regenerated with `make libs/<name>`, and nothing detects drift. One manifest, `install --check` in CI, and a scheduled `install --refresh` that opens a pull request should replace that workflow. The migration itself is not part of this change, but the design must not block it.
 
 ## Goals / Non-Goals
 
 **Goals:**
-- One file drives every library. Paths are declared and directories are created.
+- One file drives every library. Outputs are declared and directories are created.
 - No-op installs make no network requests.
 - Builds are reproducible from the lock, and upstream changes are detected.
 - Install reuses the existing pipeline unchanged in behavior. Output must be byte-identical to `generate`.
@@ -28,22 +28,22 @@ See proposal.md, "Why". Current state:
 
 ## Decisions
 
-### 1. The manifest reuses config.json entries
+### 1. An entry is a library file plus output
 
-The manifest is `{"$schema"?: string, "libraries": {name: Entry}}`. `Entry` is the library part of `config.Config` (`libName`, `type`, `description`, `specs`, `specGenerator`), plus `path` and the single-version target fields. `pkg/manifest` turns each entry into a `config.Config` with `Dir = root`, `OutputDir = root/path` and `LibName = name` (default), then runs the existing `config.SetDefaults` and `config.Validate`. Errors are prefixed with `libraries.<name>`. On top of that it adds manifest-level checks for paths, overlap and both file names, and collects every error with `xerrors.Append`.
+The manifest is `{"$schema"?: string, "libraries": {name: Entry}}`. `Entry` is exactly a `<name>.libsonnet-gen.json` body (`type`, `description`, `prefix`, `include`, `patchDir`, `extensionDir`, `specs` or `specGenerator`) plus `output` and the single-version source fields. `pkg/manifest` checks the name with `config.ValidateName`, turns each entry into a `config.Config` with `LibName = name` and `Dir = root/output`, rebases relative input paths onto the project root, then runs the existing `config.SetDefaults` and `config.Validate`. Errors are prefixed with `libraries.<name>`. On top of that it adds manifest-level checks for outputs and overlap, and collects every error with `xerrors.Append`.
 
-The shorthand becomes a single `config.Target` with `Output: ""`. The pipeline already joins `outputDir/output`, so an empty output writes straight into `path`. `Validate` gets a flag that allows an empty `output` only when the manifest creates the target.
+The shorthand becomes a single `config.Target` with `Output: ""`. `config.Validate` already allows an empty output for a single target, which writes straight into the library directory, exactly as `config.ForTarget` does for `generate <type>`.
 
 *Alternatives:*
 - *A list of entries with a `name` field.* Rejected: map keys make duplicate names impossible and give stable lock keys.
 - *Keying by path.* Rejected: names are what users type in `install <name>` and read in logs.
-- *Referencing existing `config.json` files from the manifest.* Rejected: that keeps the per-folder files this feature removes.
+- *Referencing existing `<name>.libsonnet-gen.json` files from the manifest.* Rejected: that keeps the per-folder files this feature removes. Copy and paste moves a library between the two instead.
 
 **Map key order.** Go's `encoding/json` does not keep map key order. The manifest is decoded into a map and every iteration sorts names. Order never affects the output.
 
 ### 2. The JSON Schema documents the format; Go validation enforces it
 
-`libsonnet-gen.schema.json` in this change is the draft of `schema/libsonnet-gen.schema.json`. It accepts the examples and all 98 converted `libs/*/config.json` entries, and rejects 22 invalid manifests that cover every per-library rule.
+`libsonnet-gen.schema.json` in this change is the draft of `schema/libsonnet-gen.schema.json`. It accepts the examples and all 98 converted `libs/*/*.libsonnet-gen.json` entries, and rejects invalid manifests covering every per-library rule.
 
 `pkg/manifest` keeps validating in Go: its errors name the library and the field, and only Go can check cross-library rules and compile regexes as RE2. The schema is not used at runtime.
 
@@ -56,8 +56,8 @@ To keep the two in sync, a test in `pkg/manifest` runs a corpus of valid and inv
 `manifest.Load(path)` parses the manifest and returns it together with `[]manifest.Problem{Path, Library, Msg}`. `Path` is a JSON path such as `libraries.redis.helm.auth.usernameEnv`. `Load` runs, in order:
 
 1. **JSON decoding.** Unknown fields are rejected. A `*json.SyntaxError` offset is converted to a line and column.
-2. **Per-library rules.** Today `config.Validate` reports problems as plain strings. Its internal `add` callback changes to take a field path, so the problems become structured and the manifest can put `libraries.<name>.` in front of each path. `config.json` users still get the same message text.
-3. **Cross-library rules**: names and path overlap.
+2. **Per-library rules.** Today `config.Validate` reports problems as plain strings. Its internal `add` callback changes to take a field path, so the problems become structured and the manifest can put `libraries.<name>.` in front of each path. Library file users still get the same message text.
+3. **Cross-library rules**: names and output overlap.
 4. **Local references.** Resolved against the project root, checked with `os.Stat` for existence and kind. Anything with `://` or `oci://` is skipped.
 
 The `validate` command reports the problems. `install`, `--check` and `--frozen` call the same `Load` and stop if it returns any problem. That makes the spec's rule that both commands accept the same manifests true by construction, so it doesn't need a second implementation to stay in sync.
@@ -68,7 +68,7 @@ The `validate` command reports the problems. `install`, `--check` and `--frozen`
 
 ### 4. Finding the manifest and the project root
 
-`manifest.Find(cwd)` walks up from `cwd`. In each directory it looks for `libsonnet-gen.json` and `.libsonnet-gen.json`. It stops at the first directory that has either name, and fails if that directory has both. The search ends at the filesystem root; it does not stop at the git root, which matches mise and npm. `--manifest` skips the search.
+`manifest.Find(cwd)` walks up from `cwd`. In each directory it looks for `libsonnet-gen.json` and stops at the first directory that has one. `<name>.libsonnet-gen.json` files are never taken for a manifest. The search ends at the filesystem root; it does not stop at the git root, which matches mise and npm. `--manifest` skips the search.
 
 ### 5. Lock format
 
@@ -78,7 +78,7 @@ The `validate` command reports the problems. `install`, `--check` and `--frozen`
   "generator": "v0.6.0",
   "libraries": {
     "cert-manager": {
-      "path": "lib/cert-manager",
+      "output": "lib/cert-manager",
       "inputs": "sha256:…",
       "versions": {
         "1.15.0": {
@@ -94,7 +94,7 @@ The `validate` command reports the problems. `install`, `--check` and `--frozen`
 }
 ```
 
-Each version is keyed by its `output`; the shorthand uses `""`. `pkg/lock` encodes it with a struct and maps, so `encoding/json` sorts the keys, and writes it with `writer.WriteFile`, which is atomic.
+Each version is keyed by its `output`; the shorthand uses `""`. `pkg/lock` encodes it with a struct and maps, so `encoding/json` sorts the keys, and writes it atomically (temporary file in the same directory, then rename).
 
 **Inputs digest.** sha256 over the canonical JSON of the entry after defaults are applied, followed by a tree digest of the `patchDir` and `extensionDir` contents. The generator version is checked separately against `generator`, so one upgrade marks everything stale with a clear reason.
 
@@ -124,7 +124,7 @@ The resolved versions are reported back through `pipeline.Result`. `FromConfig` 
 
 ```
 cmd/libsonnet-gen/init.go, validate.go, install.go   flags and I/O
-pkg/manifest     Find, Load → Manifest{Root, []Library{Name, Path, Config}}, []Problem
+pkg/manifest     Find, Load → Manifest{Root, []Library{Name, Output, Config}}, []Problem
 pkg/lock         Lock types, Read (version check), Write (atomic, deterministic)
 pkg/install      Plan (compare manifest + lock + disk; no network) → actions;
                  Run (worker pool, pipeline per library, prune) → new lock
@@ -138,13 +138,13 @@ pkg/install      Plan (compare manifest + lock + disk; no network) → actions;
 
 - **Writing a version** uses the existing `writer.WriteDir`.
 - **Pruning** reuses its cleanup: a new `writer.Remove(dir)` deletes `library.Entries()` and then removes the directories left empty, bottom-up, stopping at the project root.
-- **Adoption check.** Before the first write to a path the lock doesn't record, `install` fails unless `--force` when any `library.Entries()` name already exists there.
+- **Adoption check.** Before the first write to an output the lock doesn't record, `install` fails unless `--force` when any `library.Entries()` name already exists there.
 - **Interrupts.** The fetch and compile phase honors `ctx`. Once a library's write phase starts, it does not check `ctx`, so a Ctrl-C finishes the directory it is writing, while the remaining libraries stop at their next fetch. After the worker pool drains, the lock is written with every library that completed. `signal.NotifyContext` in `main.go` already turns the first Ctrl-C into a cancellation.
 - **Concurrency.** A buffered-channel semaphore and a `sync.WaitGroup`, with no new dependency. Results are collected in a slice and merged into the lock sorted by name, so `--jobs` cannot affect output.
 
 ### 9. init
 
-`init` writes `{"$schema": <published schema URL>, "libraries": {}}`, pretty-printed with a trailing newline, using `os.OpenFile(O_CREATE|O_EXCL)`, so it can never overwrite even when it races another process. It first checks for the other name, and uses `manifest.Find` from the parent directory to warn about an enclosing project.
+`init` writes `{"$schema": <published schema URL>, "libraries": {}}` to `libsonnet-gen.json`, pretty-printed with a trailing newline, using `os.OpenFile(O_CREATE|O_EXCL)`, so it can never overwrite even when it races another process. It uses `manifest.Find` from the parent directory to warn about an enclosing project.
 
 ## Risks / Trade-offs
 
@@ -157,9 +157,9 @@ pkg/install      Plan (compare manifest + lock + disk; no network) → actions;
 
 ## Migration Plan
 
-This change is purely additive: `generate` and `config.json` are untouched.
+This change is purely additive: `generate` and `<name>.libsonnet-gen.json` files are untouched.
 
-Follow-up (separate change): convert `libs/*/config.json` into a root `libsonnet-gen.json` with `path: libs/<name>`. Then replace `make libs/*` and `scripts/generate-all-libs.sh` with `libsonnet-gen install`, add `install --check` to CI, and add a scheduled `install --refresh` job that opens a pull request. The parity tests in tasks.md prove the conversion is lossless before that change starts.
+Follow-up (separate change): convert `libs/*/*.libsonnet-gen.json` into a root `libsonnet-gen.json` with `output: libs/<name>` (each body is copied as is, with relative paths rebased onto the root). Then replace `make libs/*` and `scripts/generate-all-libs.sh` with `libsonnet-gen install`, add `install --check` to CI, and add a scheduled `install --refresh` job that opens a pull request. The parity tests in tasks.md prove the conversion is lossless before that change starts.
 
 ## Open Questions
 

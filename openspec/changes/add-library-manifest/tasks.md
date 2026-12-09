@@ -3,21 +3,21 @@
 ## 1. Manifest
 
 - [ ] 1.1 Move `libsonnet-gen.schema.json` from this change to `schema/libsonnet-gen.schema.json`, and verify that it compiles with `pkg/schema` and that its `examples` validate.
-- [ ] 1.2 Allow an empty `output` in `config.Validate` for targets created by the manifest shorthand only, and verify that `config.json` still rejects an empty `output` (config tests).
-- [ ] 1.3 Make `config.Validate` report structured problems: its `add` callback takes a field path. Verify that `config.json` error messages are unchanged (config tests) and that each problem carries its path.
+- [ ] 1.2 Decode an entry as a `<name>.libsonnet-gen.json` body plus `output`, and the shorthand as one target without `output` (which `config.Validate` already allows for a single target). Verify that an entry and the same library file produce equal `config.Config` values apart from `Dir`.
+- [ ] 1.3 Make `config.Validate` report structured problems: its `add` callback takes a field path. Verify that library file error messages are unchanged (config tests) and that each problem carries its path.
 - [ ] 1.4 Add `pkg/manifest`:
-  - `Find`, covering both file names, both-present, parent search and `--manifest`;
-  - `Load`, which returns `[]Problem{Path, Library, Msg}` from JSON decoding (line and column for syntax errors), per-library rules, cross-library rules (names, path overlap) and local-reference checks (existence and kind, never fetching remote sources);
-  - conversion to `config.Config`, with paths resolved against the project root.
+  - `Find`, covering parent search, `--manifest`, and `<name>.libsonnet-gen.json` files never being taken for a manifest;
+  - `Load`, which returns `[]Problem{Path, Library, Msg}` from JSON decoding (line and column for syntax errors), per-library rules, cross-library rules (names, output overlap, outputs inside the project root) and local-reference checks (existence and kind, never fetching remote sources);
+  - conversion to `config.Config` with `LibName` from the key and `Dir` = root/output, input paths resolved against the project root.
 
   Verify with table tests covering every scenario in `specs/library-manifest/spec.md`, and the "Report every problem" and "Local references exist" scenarios in `specs/manifest-validate/spec.md`.
-- [ ] 1.5 Add a schema-agreement test in `pkg/manifest`: a corpus of valid and invalid manifests (the draft's 27 cases) must get the same verdict from the schema and from `manifest.Load`. Verify with `go test ./pkg/manifest`.
-- [ ] 1.6 Add a parity test that converts every `libs/*/config.json` into a manifest entry with `path: libs/<name>` and validates it. Verify that all 98 pass.
+- [ ] 1.5 Add a schema-agreement test in `pkg/manifest`: a corpus of valid and invalid manifests (the examples, the 98 converted library files, and invalid cases for every per-library rule) must get the same verdict from the schema and from `manifest.Load`. Verify with `go test ./pkg/manifest`.
+- [ ] 1.6 Add a parity test that converts every `libs/<name>/<name>.libsonnet-gen.json` into the manifest entry `<name>` with `output: libs/<name>` (relative paths rebased onto the root) and validates it. Verify that all 98 pass.
 
 ## 2. init command
 
 - [ ] 2.1 Add `cmd/libsonnet-gen/init.go`:
-  - writes `libsonnet-gen.json` (or `.libsonnet-gen.json` with `--hidden`) containing `$schema` and an empty `libraries` object, opened with `O_EXCL`;
+  - writes `libsonnet-gen.json` containing `$schema` and an empty `libraries` object, opened with `O_EXCL`;
   - prints a next-step hint;
   - warns about an enclosing manifest.
 
@@ -73,10 +73,10 @@
 
 ## 7. Integration
 
-- [ ] 7.1 End-to-end parity: install a manifest built from a subset of `libs/*/config.json` that has no network-only inputs, or uses `httptest` fixtures, and compare the result byte for byte with `libsonnet-gen generate --config` on the same configs. Verify that there are no differences.
+- [ ] 7.1 End-to-end parity: install a manifest built from a subset of `libs/*/*.libsonnet-gen.json` that has no network-only inputs, or uses `httptest` fixtures, and compare the result byte for byte with `libsonnet-gen generate --config` on the same library files. Verify that there are no differences.
 - [ ] 7.2 Run `openspec validate add-library-manifest --strict` and `make all`, and verify that both pass.
 
 ## Workflow follow-up
 
 - Archive the change once it is implemented and reviewed, so its specs move to `openspec/specs/`.
-- Separate change: migrate `libs/*/config.json` to a root `libsonnet-gen.json`, replace `make libs/*` with `libsonnet-gen install`, add `install --check` to CI, and add a scheduled `install --refresh` pull-request job.
+- Separate change: migrate `libs/*/*.libsonnet-gen.json` to a root `libsonnet-gen.json`, replace `make libs/*` with `libsonnet-gen install`, add `install --check` to CI, and add a scheduled `install --refresh` pull-request job.
