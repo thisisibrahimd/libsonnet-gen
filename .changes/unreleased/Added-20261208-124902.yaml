@@ -1,3 +1,0 @@
-kind: Added
-body: '`specGenerator` type `helm` discovers chart versions from a Helm repository or OCI registry.'
-time: 2026-12-08T12:49:02.261231-05:00

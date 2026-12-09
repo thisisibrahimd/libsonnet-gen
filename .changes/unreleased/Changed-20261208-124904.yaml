@@ -1,3 +1,0 @@
-kind: Changed
-body: 'Library generation is all-or-nothing: if any file is invalid Jsonnet, nothing is written, and stale generated files are removed before writing.'
-time: 2026-12-08T12:49:04.569529-05:00

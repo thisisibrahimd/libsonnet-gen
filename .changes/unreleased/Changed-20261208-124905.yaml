@@ -1,3 +1,0 @@
-kind: Changed
-body: Downloads use timeouts, retries and a size limit. `GITHUB_TOKEN` is sent to GitHub hosts only.
-time: 2026-12-08T12:49:05.728713-05:00
