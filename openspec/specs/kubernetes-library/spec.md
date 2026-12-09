@@ -7,7 +7,7 @@ The shape of a generated `kubernetes` library: a group/version/kind tree of file
 ## Requirements
 
 ### Requirement: Index file
-`gen.libsonnet` SHALL import `doc-util/main.libsonnet` as `d`, declare `'#':: d.pkg(name=<libName>, url='<output>/main.libsonnet', help=<description>)`, and have one hidden field per API group, sorted, importing `_gen/<group>/main.libsonnet`.
+`gen.libsonnet` SHALL import `doc-util/main.libsonnet` as `d`, declare `'#':: d.pkg(name=<library name>, url='<output>/main.libsonnet', help=<description>)`, and have one hidden field per API group, sorted, importing `_gen/<group>/main.libsonnet`.
 
 #### Scenario: Core library index
 - **WHEN** the k8s 1.35 library is generated

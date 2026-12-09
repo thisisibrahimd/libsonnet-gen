@@ -2,16 +2,20 @@
 
 ## Purpose
 
-`libsonnet-gen generate` builds every target of a `config.json` (any library type) into its own directory, optionally limited to some versions.
+`libsonnet-gen generate` builds a library directory: every target of a `<name>.libsonnet-gen.json` (any library type), optionally limited to some versions, or one library from flags with `generate <type>`.
 
 ## Requirements
 
 ### Requirement: Generate from a config file
-`generate` SHALL load the config file named by `--config` (`-c`), default `config.json`, and generate every target into `<outputDir>/<output>/`. It SHALL write nothing to stdout.
+`generate` SHALL require `--config` (`-c`), naming a `<name>.libsonnet-gen.json` file, and generate every target into `<config dir>/<output>/`, or into the config's directory for a single target without `output`. There is no default file name. It SHALL write nothing to stdout.
 
 #### Scenario: Default config
-- **WHEN** `libsonnet-gen generate` runs in a directory containing `config.json` with targets `1.35` and `1.34`
-- **THEN** `<outputDir>/1.35/` and `<outputDir>/1.34/` are generated
+- **WHEN** `libsonnet-gen generate --config libs/k8s/k8s.libsonnet-gen.json` runs and the file has targets `1.35` and `1.34`
+- **THEN** `libs/k8s/1.35/` and `libs/k8s/1.34/` are generated
+
+#### Scenario: No config
+- **WHEN** `libsonnet-gen generate` runs without `--config`
+- **THEN** it fails because `--config` is required
 
 ### Requirement: Targets come from specs or discovery
 The targets SHALL be the config's `specs`, or the versions discovered by its `specGenerator`. A discovery error SHALL abort the run before anything is generated, wrapped as `spec generator: <err>`.
@@ -24,7 +28,7 @@ The targets SHALL be the config's `specs`, or the versions discovered by its `sp
 Positional arguments SHALL restrict generation to the targets whose `output` equals one of them. If any argument matches no target, the run MUST fail before generating anything with `unknown version(s) <list>; available: <sorted outputs>`.
 
 #### Scenario: One version
-- **WHEN** `libsonnet-gen generate --config libs/k8s/config.json 1.35` runs
+- **WHEN** `libsonnet-gen generate --config libs/k8s/k8s.libsonnet-gen.json 1.35` runs
 - **THEN** only `1.35` is generated
 
 #### Scenario: Unknown version
@@ -51,3 +55,42 @@ The run SHALL check for cancellation before each target and stop with the cancel
 #### Scenario: Registry login for a Helm config
 - **WHEN** `generate --username u --password-stdin` runs for a `helm` config
 - **THEN** those credentials are used for the chart's repository or registry
+
+### Requirement: Generate from flags
+`generate kubernetes|jsonschema|openapi|helm` SHALL build one library from flags. Flag names SHALL equal the config keys they set: `--crds`, `--openapi`, `--prefix` (kubernetes, which needs exactly one of `--crds` and `--openapi`); `--schema` (jsonschema); `--openapi`, `--include` (openapi); `--chart`, `--repo`, `--version`, `--schema-mode` (helm). Relative paths SHALL be resolved against the current directory.
+
+#### Scenario: Kubernetes from CRDs
+- **WHEN** `libsonnet-gen generate kubernetes --crds widgets.crd.yaml --prefix '^com\.example\..*' -o lib/widgets` runs
+- **THEN** `lib/widgets/main.libsonnet`, `gen.libsonnet` and `_gen/` are written
+
+#### Scenario: Neither CRDs nor OpenAPI
+- **WHEN** `generate kubernetes -o lib/x` runs without `--crds` or `--openapi`
+- **THEN** it fails with `exactly one of --crds and --openapi is required`
+
+### Requirement: Library flags
+Every `generate <type>` SHALL require `-o/--output DIR` and accept `--name` (default: the base name of `DIR`), `--description`, `--patch-dir` and `--extension-dir`. The name MUST follow the library name rules. `generate helm` SHALL also accept the Helm authentication flags.
+
+#### Scenario: Name from the output directory
+- **WHEN** `generate jsonschema --schema s.json -o lib/golangci` runs without `--name`
+- **THEN** the library is named `golangci`
+
+### Requirement: Output directly into -o
+`generate <type>` SHALL write the library directly into `DIR`, with no version subdirectory, and SHALL write nothing to stdout.
+
+#### Scenario: Helm values library
+- **WHEN** `libsonnet-gen generate helm --chart oci://ghcr.io/stefanprodan/charts/podinfo -o lib/podinfo` runs
+- **THEN** `lib/podinfo/main.libsonnet` and `lib/podinfo/gen.libsonnet` are written and stdout is empty
+
+### Requirement: Same output as a config
+`generate <type>` SHALL write exactly the files, byte for byte, that `generate --config` writes for a `<name>.libsonnet-gen.json` with the same settings and a single target without `output`.
+
+#### Scenario: Parity
+- **WHEN** `generate openapi --openapi petstore.yaml --include '^Pet' -o a/lib` and `generate --config b/lib.libsonnet-gen.json` (same settings, one target, no output) run
+- **THEN** `a/lib/` and `b/` hold identical library files
+
+### Requirement: Generate needs a config or a type
+`generate` without `--config` and without a type MUST fail with `--config is required (or use generate kubernetes|jsonschema|openapi|helm)`.
+
+#### Scenario: Bare generate
+- **WHEN** `libsonnet-gen generate` runs
+- **THEN** it fails naming both forms

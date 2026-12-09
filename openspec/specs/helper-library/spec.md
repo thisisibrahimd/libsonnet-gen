@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The shape of the single-file library generated for the `jsonschema`, `openapi` and `helm` types: helper functions for building values that match a JSON Schema.
+The shape of the `gen.libsonnet` generated for the `jsonschema`, `openapi` and `helm` types: helper functions for building values that match a JSON Schema.
 
 ## Requirements
 

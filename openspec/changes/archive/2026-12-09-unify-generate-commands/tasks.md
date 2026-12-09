@@ -14,4 +14,4 @@
 - [x] 2.3 README and AGENTS.md
 - [x] 2.4 Changie notes
 - [x] 2.5 `make all` and `openspec validate --all --strict`
-- [ ] 2.6 On archive, update the Purpose of `generate-command` and `cli`, and delete the emptied `single-file-commands` spec
+- [x] 2.6 On archive, update the Purpose of `generate-command` and `cli`, and delete the emptied `single-file-commands` spec
