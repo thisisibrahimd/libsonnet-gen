@@ -42,7 +42,7 @@ Not in this change: `add`, `remove`, `update` or `outdated` commands; actually m
 
 ### Modified Capabilities
 
-None. No specs exist yet, and the behavior of the existing commands does not change.
+None. This change only adds capabilities. The baseline specs `library-config`, `generate-command`, `library-writer` and `remote-fetch` keep their behavior: the fetch observer and `writer.Remove` are internal, and an empty target `output` is allowed only for targets the manifest creates.
 
 ## Impact
 
