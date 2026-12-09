@@ -7,10 +7,10 @@ How libsonnet-gen authenticates to private Helm repositories and OCI registries,
 ## Requirements
 
 ### Requirement: Authentication flags
-`generate` and `helm` SHALL accept `--username` (env `LIBSONNET_GEN_HELM_USERNAME`), `--password-stdin` (first line of stdin; otherwise env `LIBSONNET_GEN_HELM_PASSWORD`), `--ca-file`, `--cert-file`, `--key-file`, `--insecure-skip-tls-verify`, `--plain-http`, `--pass-credentials`, `--repository-config`, `--registry-config` and `--no-helm-credentials`.
+`generate` and `generate helm` SHALL accept `--username` (env `LIBSONNET_GEN_HELM_USERNAME`), `--password-stdin` (first line of stdin; otherwise env `LIBSONNET_GEN_HELM_PASSWORD`), `--ca-file`, `--cert-file`, `--key-file`, `--insecure-skip-tls-verify`, `--plain-http`, `--pass-credentials`, `--repository-config`, `--registry-config` and `--no-helm-credentials`.
 
 #### Scenario: Password from stdin
-- **WHEN** `echo "$TOKEN" | libsonnet-gen helm --chart app --repo https://charts.example.com --username u --password-stdin` runs
+- **WHEN** `echo "$TOKEN" | libsonnet-gen generate helm --chart app --repo https://charts.example.com -o lib/app --username u --password-stdin` runs
 - **THEN** `u` and the token are used for that repository
 
 ### Requirement: Flag validation

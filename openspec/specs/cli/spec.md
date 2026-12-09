@@ -7,11 +7,15 @@ The `libsonnet-gen` root command: global flags, version reporting, logging, exit
 ## Requirements
 
 ### Requirement: Subcommands
-The CLI SHALL provide the subcommands `generate`, `jsonschema`, `openapi` and `helm`. The root command MUST NOT accept the removed legacy flags `--target`, `--config`, `--schema` or `--output`.
+The CLI SHALL provide the subcommand `generate`, with the type subcommands `kubernetes`, `jsonschema`, `openapi` and `helm`. The top-level `jsonschema`, `openapi` and `helm` commands are removed. The root command MUST NOT accept the removed legacy flags `--target`, `--config`, `--schema` or `--output`.
 
 #### Scenario: Legacy flag
 - **WHEN** `libsonnet-gen --target kubernetes` runs
 - **THEN** it fails with `flag provided but not defined` and exits with code 1
+
+#### Scenario: Removed command
+- **WHEN** `libsonnet-gen helm --chart app` runs
+- **THEN** it fails and exits with code 1
 
 ### Requirement: Version
 `libsonnet-gen --version` SHALL print the version injected at build time. Without one it SHALL print the Go module version (for `go install` builds), and otherwise `dev`.
@@ -25,11 +29,11 @@ The CLI SHALL provide the subcommands `generate`, `jsonschema`, `openapi` and `h
 - **THEN** it prints `dev`
 
 ### Requirement: Logs go to stderr
-All log output SHALL be written to stderr. Stdout SHALL carry only generated output that a command was asked to print.
+All log output SHALL be written to stderr. No command SHALL write generated output to stdout; libraries are always written to directories.
 
 #### Scenario: Library on stdout
-- **WHEN** `libsonnet-gen jsonschema --schema s.json` runs without `-o`
-- **THEN** stdout contains only the generated library and every log line is on stderr
+- **WHEN** `libsonnet-gen --debug generate jsonschema --schema s.json -o lib/s` runs
+- **THEN** stdout is empty and every log line is on stderr
 
 ### Requirement: Log level
 The log level SHALL be Info, or Debug when `--debug` is given or the environment variable `LIBSONNET_GEN_DEBUG` is true.
