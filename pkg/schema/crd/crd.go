@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/mdobak/go-xerrors"
@@ -242,6 +244,45 @@ func (c *Loader) itemsToSchema(item *apiextensionsv1.JSONSchemaPropsOrArray) *sw
 		return c.toSchema(item.JSONSchemas[0])
 	}
 	return nil
+}
+
+// Groups returns the sorted, distinct API groups of the CRDs in a manifest
+// (multi-document YAML or JSON, including `kind: List`). A document that is
+// not a CRD is ignored; data that is not YAML is an error.
+func Groups(data []byte) ([]string, error) {
+	docs, err := (&Loader{}).splitYAML(data)
+	if err != nil {
+		return nil, err
+	}
+	type object struct {
+		Kind string `json:"kind"`
+		Spec struct {
+			Group string `json:"group"`
+		} `json:"spec"`
+		Items []json.RawMessage `json:"items"`
+	}
+	seen := map[string]bool{}
+	var visit func(raw []byte)
+	visit = func(raw []byte) {
+		var o object
+		if json.Unmarshal(raw, &o) != nil {
+			return
+		}
+		switch o.Kind {
+		case "CustomResourceDefinition":
+			if o.Spec.Group != "" {
+				seen[o.Spec.Group] = true
+			}
+		case "List":
+			for _, item := range o.Items {
+				visit(item)
+			}
+		}
+	}
+	for _, d := range docs {
+		visit(d)
+	}
+	return slices.Sorted(maps.Keys(seen)), nil
 }
 
 // splitYAML splits a multi-document YAML stream into JSON documents,

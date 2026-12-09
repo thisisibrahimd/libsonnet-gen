@@ -137,6 +137,9 @@ func (c *Client) Pull(ctx context.Context, ref Ref) ([]byte, error) {
 	if sum := sha256.Sum256(blob); hex.EncodeToString(sum[:]) != want {
 		return nil, xerrors.Newf("%s: chart digest mismatch (expected %s)", ref, digest)
 	}
+	if err := fetch.Record(ctx, ref.String(), blob); err != nil {
+		return nil, err
+	}
 	return blob, nil
 }
 

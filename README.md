@@ -299,6 +299,72 @@ and `msg`:
 - run: libsonnet-gen --log-format json validate
 ```
 
+### install and libsonnet-gen.lock
+
+```bash
+libsonnet-gen install                 # generate every library; skip the ones in sync
+libsonnet-gen install podinfo         # only some libraries (nothing is pruned)
+libsonnet-gen install --refresh       # re-resolve discovered versions and charts without a version
+libsonnet-gen install --check         # CI: fail if anything is out of sync; fetches and writes nothing
+libsonnet-gen install --frozen        # CI: install exactly what the lock records
+```
+
+`install` writes each library into its `output` (directories are created)
+and records it in `libsonnet-gen.lock`, next to the manifest; commit both.
+For each library the lock holds a digest of its entry and local inputs and,
+per version, the discovered tag (and git ref) or resolved chart version, the
+sha256 of every source read, and a digest of the generated files. It is
+sorted and machine independent, and never holds credentials.
+
+- A library is **skipped**, without network access, when its entry, local
+  inputs (CRD and schema files, local charts, patch and extension
+  directories), the libsonnet-gen version and its generated files on disk
+  all match the lock. Files you add next to generated ones never count.
+- Discovered versions and charts without a `version` stay **pinned** to what
+  the lock records until `--refresh`.
+- Libraries and versions removed from the manifest are **pruned**: their
+  generated entries (`main.libsonnet`, `gen.libsonnet`, `_gen/`, `_custom/`,
+  `extensions/`) are deleted and empty directories removed; other files stay.
+- `install` refuses to overwrite generated files in a directory the lock does
+  not record; `--force` adopts it.
+- `--frozen` fails when the manifest and lock disagree, or when a source's
+  content changed upstream, and never writes the lock.
+- Libraries are installed in parallel (`--jobs`, default 4) with the same
+  result for any value. A failing library keeps its files and lock entry;
+  the others still install. Ctrl-C never leaves a library half-written.
+
+### add, remove, update, outdated
+
+```bash
+libsonnet-gen add podinfo oci://ghcr.io/stefanprodan/charts/podinfo
+libsonnet-gen add cert-manager https://github.com/cert-manager/cert-manager --crd-path deploy/crds
+libsonnet-gen add petstore https://petstore3.swagger.io/api/v3/openapi.json --include '^Pet$' -o lib/pets
+libsonnet-gen add golangci https://golangci-lint.run/jsonschema/golangci.jsonschema.json --dry-run
+libsonnet-gen remove podinfo                 # entry, lock entry and generated files (user files stay)
+libsonnet-gen outdated [--json] [--exit-code]
+libsonnet-gen update [name...]               # bump versions pinned in the manifest, then install
+```
+
+`add <name> <source>` infers the type from the source: an `oci://` chart, a
+chart name with `--repo`, a local chart directory or `.tgz` (helm); a GitHub
+repository with `--crd-path` (kubernetes, versions discovered from tags); or
+a URL or file read once: an OpenAPI document (openapi), CRDs (kubernetes) or
+anything else JSON/YAML (jsonschema). `--type` skips inference. Without
+`--prefix` the Kubernetes prefix is derived from the CRD groups. The other
+flags are those of `generate <type>` (`--prefix`, `--include`, `--repo`,
+`--version`, `--schema-mode`, `--description`, `--patch-dir`,
+`--extension-dir`) plus `--crd-path` and `--username-env`/`--password-env`;
+`-o` sets `output` (default `lib/<name>`). The entry is validated with the
+whole manifest, appended without touching the rest of the file, and installed
+unless `--no-install`.
+
+`update` rewrites `helm.version` and `specGenerator.versions` to the newest
+stable release and installs the changed libraries; a library that fails keeps
+its previous values. Discovered versions and charts without a `version` are
+pinned in the lock instead: refresh them with `install --refresh`.
+`outdated` reports each library's current and newest version without writing
+anything; `--exit-code` fails when something is outdated.
+
 ## Helm charts
 
 ### Chart sources

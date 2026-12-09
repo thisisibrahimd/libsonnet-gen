@@ -86,6 +86,9 @@ func (l *urlLoader) Load(url string) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := fetch.Record(l.ctx, url, data); err != nil {
+		return nil, err
+	}
 	return Unmarshal(data)
 }
 

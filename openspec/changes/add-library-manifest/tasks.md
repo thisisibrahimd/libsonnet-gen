@@ -38,26 +38,26 @@
 
 ## 4. Lock file
 
-- [ ] 4.1 Add `pkg/lock`:
+- [x] 4.1 Add `pkg/lock`:
   - types, with `lockVersion` 1;
   - deterministic `Write`, using `writer.WriteFile`;
   - `Read`, which rejects unknown versions and conflict markers;
   - the inputs digest (canonical entry JSON plus patch and extension tree digests) and the files digest (generator-owned entries only).
 
   Verify with golden tests for byte-stable output, and with tests for rejection and for digests that ignore user files.
-- [ ] 4.2 Make sure lock URLs pass through `fetch.Redact`, and verify with a test that a URL with credentials is recorded without them.
+- [x] 4.2 Make sure lock URLs pass through `fetch.Redact`, and verify with a test that a URL with credentials is recorded without them.
 
 ## 5. Pipeline hooks
 
-- [ ] 5.1 Add a `fetch.Observer` (`Fetched(url, body) error`) to `fetch.Client` and `credentials.Options`, called for content fetches (CRDs, schemas, OpenAPI documents, chart archives, OCI blobs) but not for index, tag or token requests. Verify with `httptest` tests that the observer sees exactly those URLs and that an error it returns aborts the fetch.
-- [ ] 5.2 Return a `pipeline.Result` from `FromConfig`, giving each output's resolved source version and fetched digests (local files keyed by their path relative to the project root). Accept `Options.Observer`. Verify with pipeline tests for the GitHub generator, a Helm chart without a version, and a local schema.
-- [ ] 5.3 Add `writer.Remove(dir, stopAt)`: it deletes `library.Entries()`, then removes directories that are now empty, up to `stopAt`. Verify with tests that user files and their directories are kept.
-- [ ] 5.4 Check that `generate` output is unchanged by rerunning the baseline snapshot diff, and verify that it is byte-identical.
+- [x] 5.1 Record source reads with `fetch.Record(ctx, …)` and a context `fetch.Recorder` (design decision 6; replaces the planned client observer), called for content fetches (CRDs, schemas, OpenAPI documents, chart archives, OCI blobs) but not for index, tag or token requests. Verify with `httptest` tests that the observer sees exactly those URLs and that an error it returns aborts the fetch.
+- [x] 5.2 Return a `pipeline.Result` from `FromConfig`, giving each output's resolved source version and fetched digests (local files keyed by their path relative to the project root). Accept `Options.Observer`. Verify with pipeline tests for the GitHub generator, a Helm chart without a version, and a local schema.
+- [x] 5.3 Add `writer.Remove(dir, stopAt)`: it deletes `library.Entries()`, then removes directories that are now empty, up to `stopAt`. Verify with tests that user files and their directories are kept.
+- [x] 5.4 Check that `generate` output is unchanged by rerunning the baseline snapshot diff, and verify that it is byte-identical.
 
 ## 6. install command
 
-- [ ] 6.1 Add `pkg/install.Plan`. It first calls `manifest.Load` and stops on any problem, like `validate`. Then it compares manifest, lock and disk with no network access, and produces generate, skip, prune and adopt-conflict actions, with reasons. Verify with table tests for every skip, prune and adoption scenario in `specs/library-install/spec.md`, plus a test that a manifest rejected by `validate` is rejected by `install` with the same problems.
-- [ ] 6.2 Add `pkg/install.Run`:
+- [x] 6.1 Add `pkg/install.Plan`. It first calls `manifest.Load` and stops on any problem, like `validate`. Then it compares manifest, lock and disk with no network access, and produces generate, skip, prune and adopt-conflict actions, with reasons. Verify with table tests for every skip, prune and adoption scenario in `specs/library-install/spec.md`, plus a test that a manifest rejected by `validate` is rejected by `install` with the same problems.
+- [x] 6.2 Add `pkg/install.Run`:
   - a worker pool limited by `--jobs`;
   - pinned versions passed through `SpecGenerator.Versions` and `Helm.Version`;
   - `--refresh`;
@@ -67,14 +67,14 @@
   - a lock that merges only successful libraries, sorted.
 
   Verify with `httptest`-backed tests, including byte-identical files and lock for `--jobs 1` and `--jobs 8`, and an interrupt test.
-- [ ] 6.3 Add `--check` (a report from `Plan`, exit code 1 on drift) and `--frozen` (fails on a manifest/lock mismatch, uses the observer to verify digests, never writes the lock). Verify with tests for each scenario under "Check mode" and "Frozen mode".
-- [ ] 6.4 Add `cmd/libsonnet-gen/install.go`: the `[name...]` arguments and the `--manifest`, `--jobs`, `--refresh`, `--check`, `--frozen` and `--force` flags; per-library log lines and a summary on stderr; nothing on stdout. Verify with CLI end-to-end tests against a local chart and schema from `testdata/`.
-- [ ] 6.5 Document `install`, the lock file, and how to use `--check`, `--frozen` and `--refresh` in CI in the README. Update the CLI and stage tables in AGENTS.md and the package table in TESTING.md. Verify that `make all` passes.
+- [x] 6.3 Add `--check` (a report from `Plan`, exit code 1 on drift) and `--frozen` (fails on a manifest/lock mismatch, uses the observer to verify digests, never writes the lock). Verify with tests for each scenario under "Check mode" and "Frozen mode".
+- [x] 6.4 Add `cmd/libsonnet-gen/install.go`: the `[name...]` arguments and the `--manifest`, `--jobs`, `--refresh`, `--check`, `--frozen` and `--force` flags; per-library log lines and a summary on stderr; nothing on stdout. Verify with CLI end-to-end tests against a local chart and schema from `testdata/`.
+- [x] 6.5 Document `install`, the lock file, and how to use `--check`, `--frozen` and `--refresh` in CI in the README. Update the CLI and stage tables in AGENTS.md and the package table in TESTING.md. Verify that `make all` passes.
 
 ## 7. Integration
 
-- [ ] 7.1 End-to-end parity: install a manifest built from a subset of `libs/*/*.libsonnet-gen.json` that has no network-only inputs, or uses `httptest` fixtures, and compare the result byte for byte with `libsonnet-gen generate --config` on the same library files. Verify that there are no differences.
-- [ ] 7.2 Run `openspec validate add-library-manifest --strict` and `make all`, and verify that both pass.
+- [x] 7.1 End-to-end parity: install a manifest built from a subset of `libs/*/*.libsonnet-gen.json` that has no network-only inputs, or uses `httptest` fixtures, and compare the result byte for byte with `libsonnet-gen generate --config` on the same library files. Verify that there are no differences.
+- [x] 7.2 Run `openspec validate add-library-manifest --strict` and `make all`, and verify that both pass.
 
 ## Workflow follow-up
 

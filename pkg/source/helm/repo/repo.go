@@ -69,7 +69,13 @@ func Download(ctx context.Context, r *credentials.Repository, archiveURL string)
 		slog.Debug("not sending repository credentials to other host (set passCredentials to change)", slog.String("url", fetch.Redact(archiveURL)))
 	}
 	data, _, err := r.Client.GetWithHeader(ctx, archiveURL, hdr)
-	return data, err
+	if err != nil {
+		return nil, err
+	}
+	if err := fetch.Record(ctx, archiveURL, data); err != nil {
+		return nil, err
+	}
+	return data, nil
 }
 
 func chartEntries(ctx context.Context, r *credentials.Repository, name string) ([]entry, error) {
