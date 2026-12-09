@@ -34,7 +34,7 @@ var libraryTypes = []libraryType{
 			return []cli.Flag{
 				&cli.StringSliceFlag{Name: "crds", Usage: "CRD file path or URL (repeatable)"},
 				&cli.StringSliceFlag{Name: "openapi", Usage: "Kubernetes OpenAPI document path or URL (repeatable)"},
-				&cli.StringFlag{Name: "prefix", Usage: "regular expression selecting definition names"},
+				prefixFlag(),
 			}
 		},
 		build: func(c *cli.Command, cwd string) (config.Config, config.Target, error) {
@@ -67,7 +67,7 @@ group/version/kind layout with constructors.`,
 		flags: func() []cli.Flag {
 			return []cli.Flag{
 				&cli.StringSliceFlag{Name: "openapi", Required: true, Usage: "OpenAPI document path or URL (repeatable)"},
-				&cli.StringFlag{Name: "include", Usage: "regular expression selecting schema names"},
+				includeFlag(),
 			}
 		},
 		build: func(c *cli.Command, cwd string) (config.Config, config.Target, error) {
@@ -91,13 +91,7 @@ automatically; see the auth flags to override them.`,
 		flags: func() []cli.Flag {
 			return []cli.Flag{
 				&cli.StringFlag{Name: "chart", Required: true, Usage: "chart name, oci:// reference, archive or directory"},
-				&cli.StringFlag{Name: "repo", Usage: "chart repository URL or name added with 'helm repo add'"},
-				&cli.StringFlag{Name: "version", Usage: "chart version (default: latest stable)"},
-				&cli.StringFlag{
-					Name: "schema-mode", Value: config.SchemaModeAuto,
-					Usage:     "values schema source: auto (values.schema.json, else inferred), schema, infer, merge",
-					Validator: oneOf(config.SchemaModeAuto, config.SchemaModeSchema, config.SchemaModeInfer, config.SchemaModeMerge),
-				},
+				repoFlag(), versionFlag(), schemaModeFlag(config.SchemaModeAuto),
 			}
 		},
 		build: func(c *cli.Command, cwd string) (config.Config, config.Target, error) {
@@ -120,8 +114,44 @@ func libraryFlags() []cli.Flag {
 	return []cli.Flag{
 		&cli.StringFlag{Name: "output", Aliases: []string{"o"}, Required: true, Usage: "library directory"},
 		&cli.StringFlag{Name: "name", Usage: "library name (default: the base name of --output)"},
-		&cli.StringFlag{Name: "description", Usage: "library description"},
-		&cli.StringFlag{Name: "patch-dir", Usage: "directory of .libsonnet patches merged into main.libsonnet"},
-		&cli.StringFlag{Name: "extension-dir", Usage: "directory of .libsonnet extensions copied to extensions/"},
+		descriptionFlag(), patchDirFlag(), extensionDirFlag(),
 	}
+}
+
+// Flags shared by generate <type> and add; their names equal the keys they
+// set.
+func prefixFlag() cli.Flag {
+	return &cli.StringFlag{Name: "prefix", Usage: "kubernetes: regular expression selecting definition names"}
+}
+
+func includeFlag() cli.Flag {
+	return &cli.StringFlag{Name: "include", Usage: "openapi: regular expression selecting schema names"}
+}
+
+func repoFlag() cli.Flag {
+	return &cli.StringFlag{Name: "repo", Usage: "helm: chart repository URL or name added with 'helm repo add'"}
+}
+
+func versionFlag() cli.Flag {
+	return &cli.StringFlag{Name: "version", Usage: "helm: chart version (default: latest stable)"}
+}
+
+func schemaModeFlag(def string) cli.Flag {
+	return &cli.StringFlag{
+		Name: "schema-mode", Value: def,
+		Usage:     "helm: values schema source: auto (values.schema.json, else inferred), schema, infer, merge",
+		Validator: oneOf(config.SchemaModeAuto, config.SchemaModeSchema, config.SchemaModeInfer, config.SchemaModeMerge),
+	}
+}
+
+func descriptionFlag() cli.Flag {
+	return &cli.StringFlag{Name: "description", Usage: "library description"}
+}
+
+func patchDirFlag() cli.Flag {
+	return &cli.StringFlag{Name: "patch-dir", Usage: "directory of .libsonnet patches merged into main.libsonnet"}
+}
+
+func extensionDirFlag() cli.Flag {
+	return &cli.StringFlag{Name: "extension-dir", Usage: "directory of .libsonnet extensions copied to extensions/"}
 }

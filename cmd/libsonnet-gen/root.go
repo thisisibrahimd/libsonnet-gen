@@ -24,6 +24,8 @@ import (
 //	init                 create libsonnet-gen.json
 //	validate             check libsonnet-gen.json offline
 //	install              generate every library of libsonnet-gen.json
+//	add, remove          edit libsonnet-gen.json and install or prune
+//	update, outdated     move pinned versions to the newest release, or report them
 func NewRootCommand() *cli.Command {
 	return NewRootCommandWithIO(os.Stdin, os.Stdout, os.Stderr)
 }
@@ -55,6 +57,10 @@ func NewRootCommandWithIO(stdin io.Reader, stdout, stderr io.Writer) *cli.Comman
 			initCommand(),
 			validateCommand(),
 			installCommand(st),
+			addCommand(st),
+			removeCommand(),
+			updateCommand(st),
+			outdatedCommand(st),
 		},
 	}
 }
