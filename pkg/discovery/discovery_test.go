@@ -142,6 +142,32 @@ func TestGithub_Pinned(t *testing.T) {
 	assert.Equal(t, discovered, pinned)
 }
 
+// TestGithub_ListTags lists without tree or raw-file requests.
+func TestGithub_ListTags(t *testing.T) {
+	srv := fakeGitHub(t)
+	g := newGen(t, srv, config.TargetGenerator{})
+	g.Client.HTTP = &http.Client{Transport: onlyTags{t}}
+	names, err := g.ListTags(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, []string{"v1.3.0", "v1.2.0", "v1.1.0", "v1.0.0", "v0.9.0"}, names, "pre-releases are filtered, no dedupe")
+
+	limit := 2
+	g = newGen(t, srv, config.TargetGenerator{VersionLimit: &limit})
+	names, err = g.ListTags(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, []string{"v1.3.0", "v1.2.0"}, names)
+}
+
+// onlyTags fails the test on anything but a tag listing request.
+type onlyTags struct{ t *testing.T }
+
+func (o onlyTags) RoundTrip(r *http.Request) (*http.Response, error) {
+	if !strings.HasSuffix(r.URL.Path, "/tags") {
+		o.t.Errorf("listing made a non-tag request: %s", r.URL)
+	}
+	return http.DefaultTransport.RoundTrip(r)
+}
+
 // noTags fails the test on any tag listing request.
 type noTags struct{ t *testing.T }
 

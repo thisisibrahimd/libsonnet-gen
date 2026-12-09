@@ -41,6 +41,9 @@ type Library struct {
 	Name string
 	// Output is the entry's output, relative to Root with '/' separators.
 	Output string
+	// Shorthand reports that the entry gives one source field directly
+	// instead of specs (its single target is Config.Specs[0]).
+	Shorthand bool
 	// Config resolves inputs against Root and writes into Root/Output.
 	Config *config.Config
 }
@@ -225,7 +228,7 @@ func parseEntry(name string, raw json.RawMessage, root string) (*Library, []Prob
 	if !ok {
 		return nil, ps
 	}
-	return &Library{Name: name, Output: output, Config: &cfg}, ps
+	return &Library{Name: name, Output: output, Shorthand: len(shorthand) > 0, Config: &cfg}, ps
 }
 
 func joinPath(base, path string) string {

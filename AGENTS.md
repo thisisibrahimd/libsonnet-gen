@@ -24,6 +24,7 @@ make release/notes PRERELEASE=alpha.1  # write .changes/<version>.md, then commi
   - `helm --chart <name|oci://...|.tgz|dir> [--repo url|name] [--version v] [--schema-mode auto|schema|infer|merge]` (+ helm auth flags)
 - `libsonnet-gen init` writes an empty `libsonnet-gen.json` (never overwrites); `libsonnet-gen validate [--manifest F]` checks it offline and read-only.
 - `libsonnet-gen install [name...] [--manifest F] [--jobs N] [--refresh] [--check | --frozen] [--force]` generates every manifest library and keeps `libsonnet-gen.lock` in sync.
+- `libsonnet-gen add <name> <source> [--type T] [-o DIR] [generate <type> flags] [--crd-path] [--no-install] [--dry-run]`, `remove <name>... [--keep-files]`, `update [name...]` (bump pinned versions), `outdated [name...] [--json] [--exit-code]`. Manifest edits go through `pkg/manifest` `AddEntry`/`RemoveEntry`/`SetValue` + `Save` (byte-offset, format-preserving, validated, atomic).
 - Nothing is written to stdout.
 - `--debug`, `--log-format json`; logs go to stderr.
 - `generate --config` is required and must name `<name>.libsonnet-gen.json`; the file name is the library name. `output` and relative paths are relative to the config file's directory, not cwd.

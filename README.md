@@ -333,6 +333,38 @@ sorted and machine independent, and never holds credentials.
   result for any value. A failing library keeps its files and lock entry;
   the others still install. Ctrl-C never leaves a library half-written.
 
+### add, remove, update, outdated
+
+```bash
+libsonnet-gen add podinfo oci://ghcr.io/stefanprodan/charts/podinfo
+libsonnet-gen add cert-manager https://github.com/cert-manager/cert-manager --crd-path deploy/crds
+libsonnet-gen add petstore https://petstore3.swagger.io/api/v3/openapi.json --include '^Pet$' -o lib/pets
+libsonnet-gen add golangci https://golangci-lint.run/jsonschema/golangci.jsonschema.json --dry-run
+libsonnet-gen remove podinfo                 # entry, lock entry and generated files (user files stay)
+libsonnet-gen outdated [--json] [--exit-code]
+libsonnet-gen update [name...]               # bump versions pinned in the manifest, then install
+```
+
+`add <name> <source>` infers the type from the source: an `oci://` chart, a
+chart name with `--repo`, a local chart directory or `.tgz` (helm); a GitHub
+repository with `--crd-path` (kubernetes, versions discovered from tags); or
+a URL or file read once: an OpenAPI document (openapi), CRDs (kubernetes) or
+anything else JSON/YAML (jsonschema). `--type` skips inference. Without
+`--prefix` the Kubernetes prefix is derived from the CRD groups. The other
+flags are those of `generate <type>` (`--prefix`, `--include`, `--repo`,
+`--version`, `--schema-mode`, `--description`, `--patch-dir`,
+`--extension-dir`) plus `--crd-path` and `--username-env`/`--password-env`;
+`-o` sets `output` (default `lib/<name>`). The entry is validated with the
+whole manifest, appended without touching the rest of the file, and installed
+unless `--no-install`.
+
+`update` rewrites `helm.version` and `specGenerator.versions` to the newest
+stable release and installs the changed libraries; a library that fails keeps
+its previous values. Discovered versions and charts without a `version` are
+pinned in the lock instead: refresh them with `install --refresh`.
+`outdated` reports each library's current and newest version without writing
+anything; `--exit-code` fails when something is outdated.
+
 ## Helm charts
 
 ### Chart sources
